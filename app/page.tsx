@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import type { Game, Action } from "../lib/engine";
 import { costs, targets, zones, items, rank } from "../lib/catalog";
+import { Hybrid } from "./Hybrid";
 import { Live } from "./Guided";
 import {
   Entry,
@@ -16,7 +17,12 @@ import {
 } from "./Flight";
 import { Equipment } from "./Equipment";
 import PrintKit from "./PrintKit";
-type State = Game & { links: string[]; demo: boolean; sponsor: boolean };
+type State = Game & {
+  rank: string;
+  links: string[];
+  demo: boolean;
+  sponsor: boolean;
+};
 const money = (n: number) =>
   (n / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 const api = "/api/game";
@@ -81,7 +87,12 @@ export default function Home() {
   const previous = useRef<State | undefined>(undefined);
   function receive(state: State) {
     const old = previous.current;
-    if (!state.sponsor && old?.epoch === state.epoch && !old.sponsor) {
+    if (
+      !state.trip &&
+      !state.sponsor &&
+      old?.epoch === state.epoch &&
+      !old.sponsor
+    ) {
       const n = state.missions.findIndex(
         (m, i) =>
           m.status === "completed" && old.missions[i].status !== "completed",
@@ -187,14 +198,23 @@ export default function Home() {
           " • " +
           g.missions[n].xp +
           " XP. " +
-          [
-            "Compare routes with a safety buffer.",
-            "Photograph breakfast and record its cost.",
-            "Record market observations.",
-            "Eat lunch and keep the receipt.",
-            "Plan a safe connection.",
-            "Capture the view.",
-          ][n] +
+          (g.trip
+            ? [
+                "Use your strategy card.",
+                "Use the pastry contract.",
+                "Follow the printed field card.",
+                "Use the treaty card.",
+                "Read the route card.",
+                "Assemble your pieces.",
+              ]
+            : [
+                "Compare routes with a safety buffer.",
+                "Photograph breakfast and record its cost.",
+                "Record market observations.",
+                "Eat lunch and keep the receipt.",
+                "Plan a safe connection.",
+                "Capture the view.",
+              ])[n] +
           " Use the printed sheet. Save evidence locally until online.",
       );
   }, [g]);
@@ -267,6 +287,13 @@ export default function Home() {
       receive(s);
       O(false);
       const feedback: Record<string, string> = {
+        config: "Settings saved",
+        private: "Saved privately",
+        clues: "Clue saved",
+        adjust: "Sent",
+        research: "Research unlocked",
+        intel: "See Inventory for intel",
+        transmit: s.final ? "" : "Check the code and try again",
         start: "",
         predict: s.log.at(-1)?.text || "",
         upload: "Photo saved",
@@ -349,6 +376,8 @@ export default function Home() {
   const clock = new Date(Math.max(0, 32400000 - elapsed))
     .toISOString()
     .slice(11, 19);
+  if (g.trip)
+    return <Hybrid key={g.epoch} g={g} send={act} msg={msg} clock={clock} />;
   const achievements = [
     completed >= 3 ? "Triple agent" : null,
     route.length >= 3 ? "Trailblazer" : null,

@@ -6,3 +6,7 @@ node_modules
 test-results
 playwright-report
 .vercel
+# Event materials and private setup stay outside source control
+*.pdf
+*.private.json
+PROJECT_0214_CODEX.md

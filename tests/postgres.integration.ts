@@ -74,6 +74,57 @@ async function testDatabase() {
     );
     assert.equal(image.headers.get("content-type"), "image/png");
     assert.equal((await image.arrayBuffer()).byteLength, 68);
+    const playerCookie = cookie;
+    const kit = (post = false) =>
+      POST(
+        new NextRequest("https://localhost/api/game?kit=sponsor", {
+          method: post ? "POST" : "GET",
+          headers: {
+            cookie,
+            host: "localhost",
+            origin: "https://localhost",
+            "x-game": "1",
+            "content-type": "application/pdf",
+          },
+          body: post ? Buffer.from("%PDF-1.4 test fixture") : undefined,
+        }),
+      );
+    assert.equal((await kit(true)).status, 400);
+    const sponsor = await request({
+      type: "login",
+      code: process.env.SPONSOR_CODE,
+    });
+    cookie = sponsor.headers.get("set-cookie")!.split(";")[0];
+    assert.equal((await kit(true)).status, 200);
+    assert.equal(await (await kit()).text(), "%PDF-1.4 test fixture");
+    const privateAction = {
+      ...a,
+      type: "private",
+      id: crypto.randomUUID(),
+      value: JSON.stringify({
+        key: "key-fixture",
+        code: "TEST00",
+        heading: "title-fixture",
+        letter: "letter-fixture",
+        timeline: "story-fixture",
+      }),
+    };
+    assert.equal((await request(privateAction)).status, 200);
+    const adminCookie = cookie;
+    cookie = playerCookie;
+    assert.equal((await kit()).status, 400);
+    const before = await (await request()).text();
+    assert.ok(!before.includes("fixture") && !before.includes("TEST00"));
+    cookie = adminCookie;
+    assert.equal(
+      (await request({ ...a, type: "finale", id: crypto.randomUUID() })).status,
+      200,
+    );
+    cookie = playerCookie;
+    const after = await (await request()).json();
+    assert.equal(after.letter, "letter-fixture");
+    assert.equal(after.trip.private.code, "");
+    assert.equal(after.expenses.length, 2);
     console.log(
       "Postgres migration, TLS, login, concurrent ledger and retry passed",
     );

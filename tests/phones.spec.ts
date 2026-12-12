@@ -1,40 +1,52 @@
-import { test, expect, Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
-
-test("field edition • first login to private finale", async ({
+import { test, expect, type Page } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
+test("0214 · two independent phones through the transmission", async ({
   browser,
   baseURL,
   browserName,
 }) => {
+  test.setTimeout(220000);
   const phone = () =>
     browser.newPage({
       baseURL,
       viewport: { width: 390, height: 844 },
-      hasTouch: true,
       isMobile: true,
+      hasTouch: true,
       reducedMotion: "reduce",
     });
   const p = await phone(),
     s = await phone();
-  const button = (page: Page, name: string | RegExp) =>
-    page.getByRole("button", { name, exact: typeof name === "string" }).first();
-  const tap = async (name: string | RegExp, page = p) =>
-    button(page, name).click({ timeout: 10000 });
-  const see = async (label: string | RegExp, page = p) =>
-    expect(page.getByText(label).first()).toBeVisible({ timeout: 9000 });
+  const errors: string[] = [];
+  for (const page of [p, s]) {
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("dialog", (d) => d.accept());
+    await page.goto("/");
+    await expect(page.getByText("DEMO • PRACTICE ONLY")).toBeVisible();
+    expect((await page.request.get("/api/game")).status()).toBe(401);
+  }
+  const click = (name: string | RegExp, page = p) =>
+    page
+      .getByRole("button", { name, exact: typeof name === "string" })
+      .first()
+      .click({ timeout: 10000 });
+  const see = (text: string, page = p) =>
+    expect(page.getByText(text, { exact: false }).first()).toBeVisible({
+      timeout: 9500,
+    });
+  const fill = (label: string, value: string, page = p) =>
+    page.getByLabel(label).first().fill(value);
   const snap = async (name: string, page = p) => {
     await page.evaluate(async () => {
       await document.fonts.ready;
-      await Promise.all(
-        [...document.images].map((i) => i.decode().catch(() => {})),
-      );
-      const scene = document.querySelector(".scene");
-      if (scene) {
+      window.scrollTo(0, 0);
+      const x = document.querySelector(".panorama");
+      if (x) {
         const im = new Image();
-        im.src = getComputedStyle(scene).backgroundImage.slice(5, -2);
+        im.src = getComputedStyle(x)
+          .backgroundImage.split('url("')[1]
+          .split('"')[0];
         await im.decode();
       }
-      window.scrollTo(0, 0);
     });
     expect(
       await page.evaluate(
@@ -44,253 +56,329 @@ test("field edition • first login to private finale", async ({
     ).toBeTruthy();
     await page.screenshot({
       path: test.info().outputPath(name + ".jpg"),
-      quality: 90,
       animations: "disabled",
+      quality: 87,
     });
   };
-  for (const page of [p, s]) {
-    page.on("dialog", (d) => d.accept());
-    await page.goto("/");
-    expect((await page.request.get("/api/game")).status()).toBe(401);
-    await see("DEMO • PRACTICE ONLY", page);
-    if (page === p) await snap("00-ticket");
-    await tap(page === p ? "Play as Kunal" : "Sara’s control room", page);
-    await see(/Escape from Santa Clara/, page);
-  }
-  const state = async (page: Page) =>
+  const state = async (page = p) =>
     (await page.request.get("/api/game")).json();
-  const epoch = (await state(p)).epoch;
-  const post = (
-    page: Page,
-    type: string,
-    i = 0,
-    value = "",
-    id = crypto.randomUUID(),
-  ) =>
-    page.request.post("/api/game", {
-      headers: { origin: baseURL!, "x-game": "1" },
-      data: { type, i, value, id, epoch },
-    });
-  expect((await post(p, "finale")).ok()).toBe(false);
-  expect((await state(p)).missions[5].prompt).toBe("");
-  await expect(p.locator("body")).not.toContainText(/valentine|romantic/i);
-  await snap("40-live", s);
-  await tap("Prepare", s);
-  await snap("41-prepare", s);
-  await tap("Print kit", s);
-  await expect(s.locator(".kit img")).toHaveCount(6);
-  await snap("42-print", s);
-  await expect(s.locator(".kit > article")).toHaveCount(7);
-  await expect(
-    s.locator(".kit > article").filter({ hasText: "Private answers" }),
-  ).toHaveCount(0);
-  for (const [index, count] of [7, 1, 1, 1].entries()) {
-    await s.emulateMedia({ media: "screen" });
-    await s.locator(".packet").nth(index).click();
-    if (browserName === "chromium") {
-      await s.emulateMedia({ media: "print" });
-      const pdf = await s.pdf({
-        path: test.info().outputPath("packet-" + index + ".pdf"),
-        format: "Letter",
-      });
-      expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length).toBe(
-        count,
-      );
-    }
-  }
-  await s.emulateMedia({ media: "screen" });
-  await tap("Edit", s);
-  await snap("43-edit", s);
-  await tap("Live", s);
-  for (const [width, height] of [
-    [320, 568],
-    [375, 667],
-    [430, 932],
-    [390, 844],
-  ]) {
-    await p.setViewportSize({ width, height });
-    await expect(p.locator(".meter")).toBeInViewport();
-    await expect(p.locator(".launch")).toHaveCount(1);
-    await expect(button(p, "Compare routes")).toBeInViewport();
+  const stage = async (a: string, page = p) =>
+    expect
+      .poll(async () => (await state(page)).trip.stage, { timeout: 6000 })
+      .toBe(a);
+  await snap("00-pass");
+  await click("Play as Kunal");
+  await click("Sara’s control room", s);
+  await see("See strategies");
+  await see("Start clock", s);
+  await snap("01-welcome");
+  await snap("60-live", s);
+  for (const width of [320, 375, 430, 390]) {
+    await p.setViewportSize({ width, height: 844 });
     expect(
       await p.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
-    ).toBe(true);
+    ).toBeTruthy();
   }
-  const reward = async (i: number) => {
-    await see("Mission clear");
-    await snap("2" + i + "-reward");
-    await tap(i === 6 ? "Finish the route" : "Next dispatch");
-  };
-  await snap("01-departure");
-  await tap("Compare routes");
-  await see("Beat the delay");
-  await snap("02-delay");
-  const rows = await p.locator(".departures button").allInnerTexts();
-  const best = rows
-    .map((row, n) => {
-      const [ride, park, cost] = row.match(/\d+/g)!.map(Number);
-      return { n, cost, time: ride + park * 2 + 10 };
-    })
-    .filter((r) => r.time <= 80)
-    .sort((a, b) => a.cost - b.cost)[0];
-  await p.locator(".departures button").nth(best.n).click();
-  await tap("Lock in route");
-  await reward(1);
-  await snap("03-breakfast");
-  await tap("Make a prediction");
-  await see("Read Sara’s mind");
-  await snap("04-guess");
-  await tap("Savory");
-  await see("Breakfast break");
-  await snap("04b-break");
-  await tap("Decode the topping");
-  for (let n = 0; n < 3; n++) await tap(/Back −1/);
-  await snap("05-code");
-  await tap("Check topping");
-  await reward(2);
-  await snap("06-district");
-  await tap("Choose a district");
-  await see("Pick a lead");
-  await tap("Chinatown");
-  await snap("07-map");
-  await tap("I found it");
-  await see("Your field report");
-  await snap("07b-report");
-  await tap("Read the reports");
-  await snap("08-witness");
-  await tap(/File 01|FILE 01/i);
-  await tap("Check hiding place");
-  await see("Show Sara your find");
-  await snap("09-review");
-  await see(/REVIEW NEEDED/, s);
-  await snap("44-verify", s);
-  await tap("Approve", s);
-  await reward(3);
-  await snap("10-lunch");
-  await tap("Choose a contract");
-  await see("Pick a lunch deal");
-  await snap("11-contracts");
-  await tap(/The diplomat/);
-  await see("Lunch is on Sara");
-  await snap("11b-deal");
-  await tap("See the menu");
-  await tap(/Veggie bao/);
-  await tap(/Chili noodles/);
-  await snap("12-menu");
-  await tap("Serve this pair");
-  await reward(4);
-  await snap("13-transit");
-  await tap("Plan your move");
-  await see("Risk or research?");
-  await snap("14-powers");
-  await tap("Offer documentary curse", s);
-  await see("Twist from Sara");
-  await tap(/Twist from Sara/);
-  await tap("Use immunity");
-  await expect(button(p, /Twist from Sara/)).toHaveCount(0);
-  await tap(/Codebreaking/);
-  await see("Codebreaking active");
-  await tap("Read the timetable");
-  await snap("15-ferry");
-  await tap(/Bay Express/);
-  await tap("Choose line");
-  await reward(5);
-  await snap("16-lookout");
-  await tap("Set the compass");
-  await see("One last photo");
-  await snap("16b-photo");
-  await tap("Open the compass");
-  await tap("north");
-  await snap("17-dial");
-  await tap("Seal bearing");
-  await reward(6);
-  await see("Over to Sara");
-  await snap("18-wait");
-  await tap("Open travel kit");
-  await snap("30-kit");
-  await tap("Territory map");
-  await snap("35-territories");
-  await tap("← Home");
-  await tap("Open travel kit");
-  await tap("Photo album");
-  await snap("36-album");
-  await tap("← Home");
-  await tap("Open travel kit");
-  await tap(/Rules, recap/);
-  await snap("37-handbook");
-  await tap("← Home");
-  await tap("Open travel kit");
-  for (const [name, shot] of [
-    ["Shop", "31-shop"],
-    ["Inventory", "32-inventory"],
-    ["Tech tree", "33-tree"],
-  ]) {
-    await tap(name);
-    await snap(shot);
+  await click("Prepare", s);
+  await snap("61-prep", s);
+  await s.getByText("Cut & pack").click();
+  await snap("62-print", s);
+  const folder = process.env.KIT_LOCAL;
+  if (folder) {
+    for (const [index, kind] of ["fragments", "sponsor", "player"].entries()) {
+      const input = s.getByLabel(kind, { exact: true });
+      const file =
+        folder +
+        "/" +
+        readdirSync(folder).find(
+          (x) => x.startsWith(index + 1 + "-") && x.endsWith(".pdf"),
+        );
+      await input.locator("../..").locator("summary").click();
+      await input.setInputFiles(file);
+      const packet = input.locator("../..");
+      const href = await packet
+        .getByText("Preview & print")
+        .getAttribute("href");
+      const data = await s.evaluate(
+        async (url) => [
+          ...new Uint8Array(await (await fetch(url!)).arrayBuffer()),
+        ],
+        href,
+      );
+      expect(Buffer.from(data).equals(readFileSync(file))).toBeTruthy();
+      if (kind === "player") {
+        await snap("63-local-preview", s);
+        const preview = await phone();
+        const { execFileSync } = await import("node:child_process");
+        const png = execFileSync("pdftoppm", [
+          "-scale-to",
+          "820",
+          "-f",
+          "8",
+          "-singlefile",
+          "-png",
+          file,
+        ]);
+        await preview.setContent(
+          '<meta name="viewport" content="width=device-width"><body style="background:#1d3b63;color:white;font:18px sans-serif"><p>Player kit • US Letter · 100%</p><img style="width:100%" src="data:image/png;base64,' +
+            png.toString("base64") +
+            '"></body>',
+        );
+        await snap("private-print-preview", preview);
+        await preview.close();
+      }
+      await packet.locator("summary").click();
+    }
   }
-  await tap("← Home");
-  await tap("Open travel kit");
-  await tap("Wallet");
-  await snap("34-wallet");
+  await click("Edit", s);
+  await snap("64-edit", s);
+  await click("Wallet", s);
+  await snap("65-wallet", s);
+  await click("Live", s);
+  await click("Start clock", s);
+  await click("See strategies");
+  await see("Lock strategy");
+  await snap("02-draft");
+  await click(/THE ECONOMIST/);
+  await click("Lock strategy");
+  await see("Ask Sara for departure");
+  await snap("03-departure");
+  await see("Hijack breakfast", s);
+  await snap("66-park", s);
+  await click("Hijack breakfast", s);
+  await see("Accept compensation");
+  await snap("04-override");
+  await click("Accept compensation");
+  await see("At the bakery");
+  await snap("05-bakery");
+  await click(/At the bakery/);
+  await see("Choose contract");
+  await snap("06-contracts");
+  await click(/KNOW THY/);
+  await click("Choose contract");
+  await see("Seal my answer");
+  await snap("07-rank");
+  await fill("Place 1", "A");
+  await fill("Place 2", "B");
+  await click("Seal my answer");
+  await see("Sealed. Waiting");
+  await snap("08-locked");
+  await see("Seal my answer", s);
+  await snap("67-secret", s);
+  await fill("Place 1", "A", s);
+  await fill("Place 2", "B", s);
+  await click("Seal my answer", s);
+  await see("Verify breakfast", s);
+  await snap("68-verify", s);
+  await see("Compare with Sara");
+  await snap("09-reveal");
+  await s.getByLabel("Matches").selectOption("2");
+  await click("Verify breakfast", s);
+  await see("0 / 2 captured");
+  await snap("10-network");
+  await click("Map");
+  await snap("11-map");
+  await click("Gear");
+  await snap("12-shop");
+  await click("Inventory");
+  await snap("13-inventory");
+  await click("Research");
+  await snap("14-research");
+  await click("Wallet");
+  await snap("15-wallet");
   if (browserName === "chromium") {
     await p.context().setOffline(true);
-    await p.getByLabel("Category").selectOption("2");
-    await p.getByLabel("Amount").fill("10.99");
-    await tap("Log expense");
-    await expect(p.getByRole("status")).toContainText("pending");
+    await fill("Amount in dollars", "19.25");
+    await click("Log expense");
+    await see("Pending");
     await p.context().setOffline(false);
-    await see("$189.01", s);
-    await p.reload();
-    await see("$189.01");
-    const id = crypto.randomUUID();
-    await Promise.all([
-      post(p, "expense", 2, "2400", id),
-      post(p, "expense", 2, "2400", id),
-      post(s, "expense", 2, "500"),
-    ]);
-    expect((await state(s)).expenses.length).toBe(3);
+    await see("$180.75", s);
     await p.evaluate(async () => {
       await navigator.serviceWorker.ready;
     });
     await p.context().setOffline(true);
     await p.reload();
-    await see(/Offline/);
+    await see("Offline");
     await p.context().setOffline(false);
-    await see("Over to Sara");
-  } else await tap("← Home");
-  const file = readFileSync("public/trip/1.jpg");
-  const upload = await s.request.post(
-    "/api/game?mission=6&caption=San%20Francisco",
-    {
-      headers: {
-        origin: baseURL!,
-        "x-game": "1",
-        "Content-Type": "image/jpeg",
-      },
-      data: file,
-    },
+  } else await p.reload();
+  await see("0 / 2 captured");
+  await p.getByText("Photos & evidence").click();
+  await p.locator('input[type="file"]').setInputFiles("public/trip/1.jpg");
+  await fill("Caption", "San Francisco");
+  await click("Save photo");
+  await see("Photo saved");
+  await p.locator("figure").first().scrollIntoViewIfNeeded();
+  await p.screenshot({
+    path: test.info().outputPath("38-album.jpg"),
+    animations: "disabled",
+    quality: 87,
+  });
+  await p.getByText("Photos & evidence").click();
+  await click("CHINATOWN");
+  await click(/Explore CHINATOWN/);
+  await see("red lantern");
+  for (const x of ["red lantern", "dragon motif", "painted storefront"])
+    await click(x);
+  await snap("16-bingo");
+  await click("Show Sara my evidence");
+  await see("in review");
+  await snap("17-proof");
+  await see("Verify capture", s);
+  await snap("69-review", s);
+  await click("Verify capture", s);
+  await see("1 / 2 captured");
+  await snap("18-stamp");
+  await click("NORTH BEACH");
+  await click(/Explore NORTH BEACH/);
+  await see("green square");
+  await snap("19-recon");
+  await click("Show Sara my evidence");
+  await see("Verify capture", s);
+  await snap("70-checklist", s);
+  await click("Verify capture", s);
+  await see("Draw secret priority", s);
+  await snap("71-draw", s);
+  await see("Ask Sara to draw");
+  await snap("20-lunch");
+  await click("Draw secret priority", s);
+  await see("Read Sara");
+  await snap("21-ask");
+  await fill("Yes or no", "Is territory your priority?");
+  await click("Ask Sara");
+  await expect(s.getByRole("button", { name: "Yes", exact: true })).toBeVisible(
+    { timeout: 9500 },
   );
-  expect(upload.ok()).toBeTruthy();
-  const url = (await upload.json()).links[0];
-  expect((await s.request.get(url)).ok()).toBeTruthy();
-  expect((await p.request.get(url)).ok()).toBeFalsy();
-  expect((await state(p)).links).toHaveLength(0);
-  await tap("Send final dispatch", s);
-  await see("Field review");
-  await snap("50-review");
-  await tap("Open Sara’s envelope");
-  await snap("51-reveal");
-  await tap("Look back together");
-  await snap("52-memories");
-  await tap("One last thing");
-  await see("My favorite travel partner");
-  await snap("53-letter");
-  const end = await state(p);
-  expect(
-    end.missions.every((m: { status: string }) => m.status === "completed"),
-  ).toBeTruthy();
-  expect(end.xp).toBe(1235);
-  expect(end.links.length).toBe(1);
+  await snap("72-answer", s);
+  const priority = (await state(s)).trip.private.priority;
+  await click(priority === 1 ? "Yes" : "No", s);
+  await see("Choose a treaty");
+  await click("Choose a treaty");
+  await see("Sign treaty");
+  await snap("22-treaties");
+  await click(/EXPANSION TREATY/);
+  await click("Sign treaty");
+  await see("Finish lunch");
+  await snap("23-signed");
+  await click("Finish lunch");
+  await see("Draw curse");
+  await snap("24-draw");
+  await click("Draw curse");
+  await see("Accept curse");
+  await snap("25-curse");
+  await click(/Use immunity/);
+  await see("Set route");
+  await see("Allow Gambit", s);
+  await snap("73-timing", s);
+  await click(/Allow Gambit/, s);
+  await expect(p.getByRole("button", { name: /GRAND GAMBIT/ })).toBeEnabled({
+    timeout: 9000,
+  });
+  await snap("26-routes");
+  await click(/GRAND GAMBIT/);
+  await click("Set route");
+  await see("One more field");
+  await click("DOWNTOWN");
+  await click(/Explore DOWNTOWN/);
+  await see("Lock distance");
+  await snap("27-predict");
+  await fill("Your prediction", "1");
+  await click("Lock distance");
+  await see("Locked •");
+  await snap("28-downtown");
+  await click("Show Sara my evidence");
+  await see("Measured miles", s);
+  await fill("Measured miles", "1.1", s);
+  await snap("74-measure", s);
+  await click("Verify capture", s);
+  await see("Confirm arrival", s);
+  await snap("75-capital", s);
+  await see("Tell Sara when");
+  await snap("29-capital");
+  await click("Confirm arrival", s);
+  await see("I have the final");
+  await snap("30-assembly");
+  await click("I have the final piece");
+  await see("Send transmission");
+  await snap("31-code");
+  await see("Release without code", s);
+  await snap("76-release", s);
+  expect((await state()).trip.private.code).toBe("");
+  expect((await p.request.get("/api/game?kit=sponsor")).ok()).toBeFalsy();
+  await fill("Transmission code", "DEMO00");
+  await click("Send transmission");
+  await stage("recap");
+  await see("Open final dispatch");
+  await snap("32-recap");
+  await click("Open final dispatch");
+  await see("End of the practice run");
+  await snap("33-ending");
+  await see("Open final dispatch", s);
+  await snap("77-end", s);
+  const end = await state();
+  expect(end.trip.success).toBe(true);
+  expect(end.trip.fragments.length).toBe(6);
+  expect(end.route).toEqual([1, 2, 3, 5]);
+  expect(end.trip.fulfilled).toBe(true);
+  expect(errors).toEqual([]);
+  await click("Prepare", s);
+  await click("Reset practice game", s);
+  await stage("welcome", s);
+  await click("Live", s);
+  await s.getByText("Emergency controls").click();
+  await snap("78-emergency", s);
+  await click("Pause play", s);
+  await see("Resume play", s);
+  await snap("79-pause", s);
+  await click("Resume play", s);
+  await see("Start clock", s);
+  const admin = async (type: string, i: number, value = "") => {
+    const r = await s.request.post("/api/game", {
+      headers: { origin: baseURL!, "x-game": "1" },
+      data: {
+        id: crypto.randomUUID(),
+        epoch: (await state(s)).epoch,
+        type,
+        i,
+        value,
+      },
+    });
+    expect(r.ok()).toBeTruthy();
+  };
+  await admin("skip", 0);
+  await admin("backup", 0);
+  await admin("redirect", 0);
+  await p.reload();
+  await see("Accept compensation");
+  await click("Accept compensation");
+  await see("Backup active");
+  await snap("34-backup");
+  await admin("skip", 1);
+  await p.reload();
+  await click("WATERFRONT");
+  await click(/Explore WATERFRONT/);
+  await see("Write each price");
+  await snap("35-market");
+  await click("Show Sara my evidence");
+  await stage("review");
+  await admin("capture", 0);
+  await p.reload();
+  await click("Gear");
+  await click("Research");
+  await click("Expansion");
+  await click(/Cross district borders/);
+  await see("Research unlocked");
+  await click("Mission");
+  await click("MARINA");
+  await click(/Explore MARINA/);
+  await see("Frame a boat");
+  await snap("36-marina");
+  await admin("adjust", 0, "Use a safe seated pose");
+  await see("seated pose");
+  await snap("37-substitution");
+  await admin("finale", 0);
+  await see("Open final dispatch");
+  expect((await state()).trip.fragments.length).toBeLessThan(6);
+  expect(errors).toEqual([]);
 });

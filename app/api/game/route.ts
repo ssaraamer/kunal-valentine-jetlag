@@ -1,14 +1,8 @@
+import { fresh } from "../../../lib/hybrid";
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import postgres from "postgres";
-import {
-  RuleError,
-  seed,
-  apply,
-  view,
-  check,
-  type Game,
-} from "../../../lib/engine";
+import { RuleError, apply, view, check, type Game } from "../../../lib/engine";
 const env = process.env,
   demo = env.DEMO === "true",
   key = demo ? randomUUID() : env.SESSION_SECRET || "";
@@ -19,7 +13,7 @@ const sql =
 const codes = demo
   ? ["demo-player", "demo-sponsor"]
   : [env.PLAYER_CODE || "", env.SPONSOR_CODE || ""];
-let memory = seed();
+let memory = fresh();
 const files = new Map<string, { body: Buffer; mime: string }>(),
   attempts = new Map<string, number[]>();
 const mac = (s: string) => createHmac("sha256", key).update(s).digest("hex");
@@ -51,7 +45,7 @@ async function handle(req: NextRequest) {
   )
     return json({}, 403);
   const media = req.headers.get("content-type")?.startsWith("image/");
-  const a = post && !media ? await req.json() : {};
+  const a = post && !media && !params.has("kit") ? await req.json() : {};
   if (a.type === "login" || a.type === "logout") {
     const ip = mac(req.headers.get("x-vercel-forwarded-for") || "local");
     let hits;
@@ -93,6 +87,35 @@ async function handle(req: NextRequest) {
     return json({ demo, error: "Sign in" }, 401);
   const sponsor = role === "1",
     pid = params.get("photo");
+  const kit = params.get("kit");
+  if (kit) {
+    check(sponsor && sql && ["player", "sponsor", "fragments"].includes(kit));
+    const [row] = await sql`select data from jet.game where id=1`;
+    const id = row?.data.trip?.private.files[kit];
+    if (!post) {
+      check(id);
+      const [pdf] = await sql`select body from jet.photos where id=${id}`;
+      return new Response(new Uint8Array(pdf.body), {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": "attachment; filename=" + kit + ".pdf",
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+    const body = Buffer.from(await req.arrayBuffer());
+    check(body.length < 3500000 && body.subarray(0, 5).toString() === "%PDF-");
+    await sql.begin(async (tx) => {
+      const [r] = await tx`select data from jet.game where id=1 for update`;
+      check(r.data.trip);
+      const key = randomUUID();
+      await tx`insert into jet.photos values(${key},${body},'application/pdf')`;
+      r.data.trip.private.files[kit] = key;
+      await tx`update jet.game set data=${JSON.stringify(r.data)}::text::jsonb where id=1`;
+    });
+    return json({ ok: true });
+  }
   if (pid) {
     const expires = params.get("expires");
     check(
@@ -126,6 +149,10 @@ async function handle(req: NextRequest) {
   function update(state: Game) {
     const g = structuredClone(state);
     if (file) {
+      check(
+        !(sponsor && demo && params.get("mission") === "6"),
+        "Use a private game for personal photos",
+      );
       const mission = Number(params.get("mission")),
         id = randomUUID();
       check(
@@ -151,7 +178,7 @@ async function handle(req: NextRequest) {
   }
   const state = sql
     ? await sql.begin(async (tx) => {
-        await tx`insert into jet.game values(1,${JSON.stringify(seed(false))}::text::jsonb) on conflict do nothing`;
+        await tx`insert into jet.game values(1,${JSON.stringify(fresh(false))}::text::jsonb) on conflict do nothing`;
         const [row] = post
           ? await tx`select data from jet.game where id=1 for update`
           : await tx`select data from jet.game where id=1`;
