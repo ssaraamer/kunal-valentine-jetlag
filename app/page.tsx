@@ -16,19 +16,39 @@ import {
   rank,
   lunches,
 } from "../lib/catalog";
-import QR from "qrcode";
+import PrintKit from "./PrintKit";
 type State = Game & { links: string[]; demo: boolean; sponsor: boolean };
 const money = (n: number) =>
   (n / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 const api = "/api/game";
 const tabs = ["Missions", "Route", "Wallet", "Gear", "More"];
-function Ticket({ i }: { i: number }) {
-  const [src, set] = useState("");
-  useEffect(() => {
-    QR.toDataURL(location.origin + "/?mission=" + i).then(set);
-  }, [i]);
-  return src ? <img width="150" alt={"Mission " + (i + 1)} src={src} /> : null;
-}
+const labels: Record<string, string> = {
+  Route: "Map",
+  Gear: "Shop",
+  More: "Help",
+  Locker: "Photos",
+  Print: "Print kit",
+  Control: "Sponsor controls",
+};
+const statusNames: Record<string, string> = {
+  available: "Ready to start",
+  active: "In progress",
+  locked: "Opens later",
+  paused: "On hold",
+  submitted: "Waiting for Sara",
+  approved: "Reward ready",
+  completed: "Complete",
+  skipped: "Skipped",
+};
+const actions: Record<string, string> = {
+  approve: "Approve",
+  reject: "Ask for a retry",
+  hint: "Show Kunal a clue",
+  override: "Complete and give reward",
+  skip: "Skip without reward",
+  pause: "Pause mission",
+  reveal: "Make available",
+};
 async function send(a?: object, url = api) {
   return fetch(
     url,
@@ -192,7 +212,26 @@ export default function Home() {
       }
       set(s);
       O(false);
-      M(s.log.at(-1)?.text || "Synced");
+      const feedback: Record<string, string> = {
+        start: "Mission started",
+        upload: "Photo saved",
+        expense: "Expense logged",
+        submit: "Sent to Sara for review",
+        collect: "Reward collected",
+        approve: "Approved • Kunal can collect his reward",
+        reject: "Sent back for another try",
+        edit: "Changes saved",
+        use: "Item used",
+        buy: "Added to your bag",
+        hint: "Clue revealed",
+        clock: s.started ? "Clock running" : "Clock paused",
+        lunch: "Lunch target selected",
+      };
+      M(
+        s.log.at(-1)?.text === "Incorrect • retry"
+          ? "Try another answer"
+          : feedback[type] || "Game updated",
+      );
       if (sound)
         try {
           const c = new AudioContext(),
@@ -236,7 +275,7 @@ export default function Home() {
           <p>Valentine’s Day Special</p>
         </section>
         <article>
-          <h2>Boarding clearance</h2>
+          <h2>Enter your access code</h2>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -257,7 +296,25 @@ export default function Home() {
             <button>Enter game →</button>
           </form>
           <p role="status">{msg}</p>
-          {demo && <b>DEMO • demo-player / demo-sponsor</b>}
+          {demo && (
+            <div className="demo">
+              <small>DEMO • demo-player / demo-sponsor</small>
+              <h2>Choose a role to try</h2>
+              <button
+                className="primary"
+                onClick={() => act("login", 0, "demo-sponsor")}
+              >
+                Sara · Set up & print
+              </button>
+              <button onClick={() => act("login", 0, "demo-player")}>
+                Kunal · Play the missions
+              </button>
+              <p>
+                Shared practice game. Use sample photos and text only. To switch
+                roles, tap Help → Sign out.
+              </p>
+            </div>
+          )}
         </article>
         <footer>The Sara Foundation for Questionable Adventures</footer>
       </main>
@@ -265,6 +322,40 @@ export default function Home() {
   const { sponsor, missions, coins, xp, route } = g;
   const completed = missions.filter((m) => m.status === "completed").length;
   const active = missions.findIndex((m) => m.status === "active");
+  const next =
+    ["submitted", "approved", "active", "available", "paused"]
+      .map((status) => missions.findIndex((m) => m.status === status))
+      .find((i) => i >= 0) ?? -1;
+  const current = missions[next];
+  const instructions: Record<string, string> = sponsor
+    ? {
+        available:
+          "Give Kunal this envelope when you reach the stop. He taps Start mission on his phone.",
+        active:
+          "Kunal is solving this one. Check his photos or send a clue if he asks.",
+        submitted:
+          "The answer matched. Check the task and any photos, then approve or ask Kunal to try again.",
+        approved:
+          "Kunal can now collect his reward on his phone. That opens the next envelope.",
+        paused: "Tap Make available on this envelope to let Kunal start again.",
+      }
+    : {
+        available:
+          "Get this envelope from Sara. Read the challenge and tap Start mission.",
+        active:
+          "Follow the instructions, enter your puzzle answer and submit it to Sara.",
+        submitted:
+          "Your answer matched. Sara will check the task. Your reward appears here once she approves.",
+        approved:
+          "Sara approved your mission. Collect your points and coins to move on.",
+        paused: "Sara has paused this mission. Ask her when to continue.",
+      };
+  function showMission(i: number) {
+    S(i);
+    const card = document.getElementById("mission-" + i);
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: "start" });
+  }
   const spent = (i?: number) =>
     g.expenses.reduce(
       (n, e) =>
@@ -363,6 +454,12 @@ export default function Home() {
           <b>◆ {completed}/6</b>
           <b>{money(20000 - spent())}</b>
         </div>
+        <div className="flex justify-between scorelabels">
+          <span>Score</span>
+          <span>Coins</span>
+          <span>Solved</span>
+          <span>Budget left</span>
+        </div>
       </section>
       <div role="status" className="status">
         {offline ? "OFFLINE • " : ""}
@@ -384,8 +481,18 @@ export default function Home() {
       {g.final && (
         <button onClick={() => go("Finale")}>♥ Open performance review</button>
       )}
-      {sponsor && (
-        <button onClick={() => go("Control")}>Sponsor controls</button>
+      {tab !== "Missions" && (
+        <button className="back" onClick={() => go("Missions")}>
+          ← Back to missions
+        </button>
+      )}
+      {sponsor && tab === "Missions" && (
+        <div className="quick">
+          <button className="primary" onClick={() => go("Print")}>
+            What to print
+          </button>
+          <button onClick={() => go("Control")}>Sponsor controls</button>
+        </div>
       )}
       {g.event >= 0 && (
         <article>
@@ -415,11 +522,67 @@ export default function Home() {
       )}
       {tab === "Missions" && (
         <>
-          <p>{g.invitation}</p>
+          <article className="guide">
+            <small>
+              {sponsor ? "SARA • YOU RUN THE GAME" : "KUNAL • YOUR NEXT MOVE"}
+            </small>
+            {current ? (
+              <>
+                <h2>
+                  0{next + 1} / {current.title}
+                </h2>
+                {sponsor && !g.started && !g.elapsed && (
+                  <p>
+                    Before leaving, pack the envelopes. Start the clock in
+                    Sponsor controls when you’re ready to play.
+                  </p>
+                )}
+                <p>{instructions[current.status]}</p>
+                <button className="primary" onClick={() => showMission(next)}>
+                  {sponsor && current.status === "submitted"
+                    ? "Review submission"
+                    : sponsor
+                      ? "View envelope "
+                      : "Go to mission "}
+                  {sponsor && current.status === "submitted" ? "" : next + 1} →
+                </button>
+              </>
+            ) : (
+              <>
+                <h2>That’s the last envelope!</h2>
+                <p>
+                  {sponsor
+                    ? "Open Sponsor controls to unlock the finale whenever you’re ready."
+                    : "Ask Sara for your performance review."}
+                </p>
+              </>
+            )}
+            <details>
+              <summary>How do I play?</summary>
+              <p>
+                Follow the six missions in order. Sara hands over an envelope,
+                Kunal solves the puzzle and Sara checks the result. Each
+                completed mission earns one fragment. You can still reach the
+                ending if you skip one.
+              </p>
+              <p>
+                XP measures your score. Coins buy clues and other advantages in
+                Shop. The $200 in Wallet is real spending money. Map has
+                optional side challenges. Tap Help for photos, rules and your
+                history.
+              </p>
+              <p>{g.invitation}</p>
+            </details>
+          </article>
           {missions.map((m, i) => (
-            <article key={i} className={m.status === "locked" ? "locked" : ""}>
-              <button className="row" onClick={() => S(i)}>
-                0{i + 1} / {m.status} <span>+{m.xp} XP</span>
+            <article
+              id={"mission-" + i}
+              tabIndex={-1}
+              key={i}
+              className={m.status === "locked" ? "locked" : ""}
+            >
+              <button className="row" disabled={!m.title} onClick={() => S(i)}>
+                0{i + 1} / {statusNames[m.status]} <span>+{m.xp} XP</span>
               </button>
               <h2>{m.title || "Classified"}</h2>
               {(sel === i || m.status === "active") && m.title && (
@@ -427,7 +590,7 @@ export default function Home() {
                   <b>{m.venue}</b>
                   <p>{m.prompt}</p>
                   {m.hint && <p>Clue • {m.hint}</p>}
-                  {m.status === "available" && (
+                  {!sponsor && m.status === "available" && (
                     <button
                       onClick={() => {
                         S(i);
@@ -437,8 +600,32 @@ export default function Home() {
                       Start mission
                     </button>
                   )}
-                  {m.status === "active" && (
+                  {!sponsor && m.status === "active" && (
                     <>
+                      {(i === 1 || i === 5) &&
+                        (g.photos.some((p) => p.mission === i) ? (
+                          <p>✓ Photo saved</p>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              S(i);
+                              go("Locker");
+                            }}
+                          >
+                            Upload required photo
+                          </button>
+                        ))}
+                      {(i === 1 || i === 3) &&
+                        (spent(i === 1 ? 0 : 1) > 0 ? (
+                          <p>✓ Meal logged</p>
+                        ) : (
+                          <button onClick={() => go("Wallet")}>
+                            Log {i === 1 ? "breakfast" : "lunch"} in Wallet
+                          </button>
+                        ))}
+                      {i === 3 && (
+                        <p>Choose a lunch target before submitting.</p>
+                      )}
                       {i === 3 &&
                         lunches.map((l, n) => (
                           <button
@@ -473,11 +660,11 @@ export default function Home() {
                           go("Locker");
                         }}
                       >
-                        Add evidence
+                        Add a photo
                       </button>
                     </>
                   )}
-                  {m.status === "approved" && (
+                  {!sponsor && m.status === "approved" && (
                     <button onClick={() => act("collect", i)}>
                       Collect reward
                     </button>
@@ -485,10 +672,15 @@ export default function Home() {
                 </>
               )}
               {sponsor && (
-                <details open={m.status === "submitted"}>
+                <details
+                  open={
+                    m.status === "submitted" ||
+                    (sel === i && m.status === "paused")
+                  }
+                >
                   <summary>
                     Envelope {i + 1} •{" "}
-                    {m.status === "available" ? "hand over now" : "manage"}
+                    {m.status === "submitted" ? "Review" : "Edit or manage"}
                   </summary>
                   {m.status === "submitted" && photos}
                   {(["submitted"].includes(m.status)
@@ -506,9 +698,14 @@ export default function Home() {
                     )
                     .map((t) => (
                       <button key={t} onClick={() => act(t, i)}>
-                        {t}
+                        {actions[t]}
                       </button>
                     ))}
+                  <h2>Edit the printed puzzle</h2>
+                  <p>
+                    Changes appear on the next printout. Keep the answer
+                    private.
+                  </p>
                   {editor(
                     {
                       title: m.title,
@@ -548,7 +745,11 @@ export default function Home() {
                 e.currentTarget.reset();
               }}
             >
-              <select aria-label="Category" name="category">
+              <select
+                defaultValue={active === 3 ? 1 : 0}
+                aria-label="Category"
+                name="category"
+              >
                 {costs.map((c, i) => (
                   <option key={c} value={i}>
                     {c}
@@ -596,11 +797,12 @@ export default function Home() {
       )}
       {tab === "Route" && (
         <>
-          <h2>San Francisco • contracts</h2>
+          <h2>Map • Optional challenges</h2>
           <p>
-            Start at Waterfront or its neighbors. Complete the field task before
-            claiming. Indoor alternative • research the same subject from
-            shelter. Times tentative.
+            Pick a connected stop and do its task. Tap Claim contract to get
+            bonus points and coins. Start at Waterfront, Chinatown or Downtown.
+            Indoor alternative • research the same subject from shelter. Times
+            tentative.
           </p>
           <svg
             viewBox="0 0 340 170"
@@ -680,6 +882,10 @@ export default function Home() {
       )}
       {tab === "Gear" && (
         <>
+          <p>
+            Spend fictional coins here. Buy adds one item to your bag. Use
+            activates it. Scroll down for permanent upgrades called research.
+          </p>
           <h2>Field shop {g.double && "• 2× armed"}</h2>
           {items.map((v, i) => (
             <article key={v}>
@@ -767,7 +973,12 @@ export default function Home() {
       {tab === "Control" && sponsor && (
         <>
           <article>
-            <h2>Live operations</h2>
+            <h2>Run the game</h2>
+            <p>
+              Start the nine-hour clock at departure. Award gives Kunal a bonus.
+              Unlock finale opens your private ending immediately, even with
+              unfinished missions.
+            </p>
             <button onClick={() => act("clock")}>
               {g.started ? "Pause" : "Start"} clock
             </button>
@@ -775,6 +986,11 @@ export default function Home() {
             <button onClick={() => act("finale")}>Unlock finale</button>
             <button onClick={() => go("Print")}>Print kit</button>
             <button onClick={() => go("Locker")}>Inspect evidence</button>
+            <h2>Optional twists</h2>
+            <p>
+              Tap a challenge to show it on both phones for 30 minutes of game
+              time. Either of you can dismiss it.
+            </p>
             {g.events.map((v, i) => (
               <button key={i} onClick={() => act("trigger", i)}>
                 {v}
@@ -820,6 +1036,32 @@ export default function Home() {
           </button>
           <button onClick={() => act("logout")}>Sign out</button>
           <article>
+            <h2>Where do I go?</h2>
+            <p>
+              <b>Missions</b> • Play the next puzzle or check its status.
+            </p>
+            <p>
+              <b>Map</b> • Visit a district and claim a contract, an optional
+              task with bonus points.
+            </p>
+            <p>
+              <b>Wallet</b> • Record what Sara paid in dollars.
+            </p>
+            <p>
+              <b>Shop</b> • Spend game coins on items or permanent upgrades. A
+              curse is a silly temporary rule. Immunity clears it.
+            </p>
+            <p>
+              <b>Evidence locker</b> • Upload and review photos for each
+              mission.
+            </p>
+            <p>
+              <b>Flight record</b> • Scroll down to see what happened and who
+              did it.
+            </p>
+            {sponsor && (
+              <button onClick={() => go("Print")}>What to print</button>
+            )}
             <h2>Agent handbook</h2>
             <p>
               8:45–5:45 including the drive home. Never rush. Stop for breakfast
@@ -879,58 +1121,11 @@ export default function Home() {
           )}
         </article>
       )}
-      {tab === "Print" && sponsor && (
-        <div className="kit">
-          <button onClick={() => print()}>Print / PDF</button>
-          <article>
-            <h2>Invitation • Project 0214</h2>
-            {g.invitation}
-          </article>
-          <article>
-            <h2>Welcome, Agent Kunal</h2>Our foundation has reviewed your
-            qualifications. You alone have the appetite for this assignment.
-            Take six envelopes, one neutral sponsor and a $200 budget. Return
-            safely with a story. — The Sara Foundation for Questionable
-            Adventures
-          </article>
-          {missions.map((m, i) => (
-            <article key={i}>
-              <h2>Envelope 0{i + 1} • Classified</h2>
-              <Ticket i={i} />
-              <hr />
-              <h2>{m.title}</h2>
-              {m.venue}
-              <p>{m.prompt}</p>
-              <p>
-                Working sheet　 A B C D E F G H I J K L M N O P Q R S T U V W X
-                Y Z
-              </p>
-              <p>Clues __________________________</p>
-              <p>Eliminate ______________________</p>
-              <p>Answer ________________________</p>
-            </article>
-          ))}
-          <article>
-            {g.events.map((v) => (
-              <p key={v}>{v}</p>
-            ))}
-          </article>
-          <article>
-            <h2>Sara only • private key</h2>
-            {missions.map((m, i) => (
-              <p key={i}>
-                {i + 1}. {m.answer} • {m.hint}
-              </p>
-            ))}
-            □ Cut QR labels and twists □ Seal numbered sheets □ Carry all cards
-            □ Reveal when available □ Keep key private
-          </article>
-        </div>
-      )}
+      {tab === "Print" && sponsor && <PrintKit game={g} />}
       <nav>
         {tabs.map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => go(t)}>
-            {t}
+            {labels[t] || t}
           </button>
         ))}
       </nav>

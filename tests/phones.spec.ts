@@ -20,12 +20,20 @@ test("two phones • full trip, reconnect, private media and print", async ({
     await page.goto("/");
     expect((await page.request.get("/api/game")).status()).toBe(401);
     await expect(page.getByText(/DEMO • demo/)).toBeVisible();
-    await page.getByLabel("Access code").fill(code);
-    await click(page, "Enter game →");
+    if (code === "demo-sponsor") await click(page, "Sara · Set up & print");
+    else await click(page, "Kunal · Play the missions");
     await expect(
-      page.getByRole("heading", { name: "Escape from Santa Clara" }),
+      page.getByRole("heading", {
+        name: "Escape from Santa Clara",
+        exact: true,
+      }),
     ).toBeVisible();
   }
+  await expect(p.getByRole("button", { name: "What to print" })).toHaveCount(0);
+  await click(p, "Go to mission 1 →");
+  await click(s, "What to print");
+  await expect(s.getByText("What do I print?")).toBeVisible();
+  await click(s, "← Back to missions");
   s.on("dialog", (d) => d.accept());
   const state = async (page: Page) =>
     (await page.request.get("/api/game")).json();
@@ -72,9 +80,9 @@ test("two phones • full trip, reconnect, private media and print", async ({
   await p.getByLabel("Puzzle answer").fill("C");
   await click(p, "Submit for review");
   await expect(
-    s.getByRole("button", { name: "approve", exact: true }),
+    s.getByRole("button", { name: "Approve", exact: true }),
   ).toBeVisible({ timeout: 8000 });
-  await click(s, "approve");
+  await click(s, "Approve");
   await click(p, "Collect reward");
   await expect(p.getByText("100 XP", { exact: true })).toBeVisible();
   for (let i = 1; i < 6; i++) {
@@ -114,6 +122,25 @@ test("two phones • full trip, reconnect, private media and print", async ({
   await click(s, "Print kit");
   await s.emulateMedia({ media: "print" });
   await expect(s.locator(".kit img")).toHaveCount(6);
-  expect((await s.pdf()).length).toBeGreaterThan(5000);
+  await expect(s.locator(".kit > article")).toHaveCount(7);
+  await expect(
+    s.locator(".kit > article").filter({ hasText: "Private answers" }),
+  ).toHaveCount(0);
+  for (const [index, count] of [7, 1, 1, 1].entries()) {
+    await s.emulateMedia({ media: "screen" });
+    await s.locator(".packet").nth(index).click();
+    await s.emulateMedia({ media: "print" });
+    const pdf = await s.pdf({
+      path: test.info().outputPath("packet-" + index + ".pdf"),
+      format: "Letter",
+    });
+    expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length).toBe(
+      count,
+    );
+    if (index === 3)
+      await expect(s.locator(".kit > article")).toContainText(
+        "Private answers",
+      );
+  }
   expect((await state(p)).xp).toBe(1205);
 });

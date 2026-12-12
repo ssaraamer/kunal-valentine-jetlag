@@ -215,3 +215,108 @@ nav button {
     transform: translateY(-120px) rotate(-15deg);
   }
 }
+.primary {
+  background: var(--orange);
+  color: #081f40;
+}
+.guide {
+  border-left: 6px solid var(--blue);
+}
+.guide summary,
+.back {
+  background: #eaf2ff;
+  color: var(--navy);
+}
+.guide summary::after {
+  content: " ＋";
+}
+.guide details[open] summary::after {
+  content: " −";
+}
+.scorelabels {
+  font-size: 0.78rem;
+  color: white;
+}
+.quick {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+.quick button {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  padding: 8px;
+}
+.demo {
+  border-top: 2px dashed var(--orange);
+  padding-top: 16px;
+}
+.demo button,
+.packet {
+  width: 100%;
+}
+.packet {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  text-align: left;
+}
+.packet span {
+  font-size: 15px;
+  font-weight: 400;
+}
+.warning {
+  padding: 12px;
+  background: #fff0e4;
+  border-radius: 8px;
+}
+.cut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px dashed var(--navy);
+  margin-bottom: 12px;
+}
+.cut img {
+  max-width: 42%;
+}
+.twist {
+  border: 1px dashed;
+  padding: 10px;
+}
+article[id] {
+  scroll-margin-top: 85px;
+}
+@media print {
+  @page {
+    margin: 15mm;
+  }
+  .screen {
+    display: none !important;
+  }
+  main {
+    padding: 0;
+    max-width: none;
+  }
+  .kit article {
+    margin: 0;
+    padding: 12pt;
+    border: none;
+    break-inside: avoid;
+    font-size: 12pt;
+  }
+  .kit article:last-child {
+    break-after: auto;
+  }
+  .kit p {
+    border-bottom: none;
+    padding: 0;
+    margin: 12pt 0;
+  }
+  .kit p.twist {
+    border: 1px dashed;
+    padding: 10pt;
+    margin: 0;
+  }
+}
