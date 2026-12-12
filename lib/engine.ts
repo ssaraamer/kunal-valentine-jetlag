@@ -1,21 +1,6 @@
 import { prices, edges, rank, costs, items, tech } from "./catalog";
-export const answers = ["c", "seed", "blue", "b", "36", "west"];
-const titles = [
-  "Escape from Santa Clara",
-  "Great Bagel Heist",
-  "Waterfront Intelligence Operation",
-  "Sponsor’s Dilemma",
-  "Transportation Gamble",
-  "Final Territory",
-];
-const prompts = [
-  "Plan parking and a backup. Choose the cheapest route within 75 minutes including a 10-minute buffer. A 55 min $19, B 66 min $9, C 60 min $14. Enter letter.",
-  "Predict Sara’s order before breakfast. Take a photo and log bagels ($30 target). Decode VHHG by shifting letters back three, wrapping at A.",
-  "At the market or a nearby shop find two local products. Three stalls sell tea, fruit and bread once each. Red sells neither bread nor tea. Gold sells bread. Which color sells tea, Red, Gold or Blue?",
-  "Choose a no-pork lunch contract and log lunch. Find the highest protein pair within $24. A wraps $14 19g + juice $9 1g, B beans $12 15g + eggs $11 14g, C tofu $15 24g + rice $10 7g. Enter letter.",
-  "Pick a safe connection. Buses leave every 12 minutes starting minute 0. Arrive minute 13, ride 8 minutes, then wait for a shuttle leaving every 9 minutes starting at 0. Earliest shuttle minute?",
-  "Take a scenic photo. Face north, turn right three times, then twice around completely. Which compass direction are you facing?",
-];
+import { field, expected, compass } from "./field";
+export const answers = ["c", "poppy", "pier", "bc", "bay express", "west"];
 export function seed(demo = true) {
   return {
     epoch: crypto.randomUUID(),
@@ -24,6 +9,8 @@ export function seed(demo = true) {
     letter: "",
     timeline: "",
     joke: "",
+    breakfast: demo ? "savory" : "",
+    prediction: "",
     symbol: demo ? "sun" : "",
     events: [
       "Forbidden Vocabulary • avoid yes/no/okay for one exchange",
@@ -36,26 +23,12 @@ export function seed(demo = true) {
       "Orange and blue photo",
       "Recreate a memory photo",
     ],
-    missions: titles.map((title, i) => ({
+    missions: field.map(({ title, venue, prompt, hint }, i) => ({
       title,
-      prompt: prompts[i],
-      venue: [
-        "Santa Clara",
-        "Bagel stop",
-        "Ferry Building",
-        "Lunch stop",
-        "SF transit",
-        "Tunnel Tops or Crissy Field",
-      ][i],
+      venue,
+      prompt,
+      hint,
       answer: demo ? answers[i] : "",
-      hint: [
-        "Add the buffer first",
-        "V becomes S",
-        "Eliminate red first",
-        "Check C’s total cost",
-        "Round up twice",
-        "Ignore full rotations",
-      ][i],
       xp: [100, 150, 200, 150, 200, 300][i],
       status: i ? "locked" : "available",
       hinted: false,
@@ -159,6 +132,19 @@ export function apply(g: Game, a: Action, sponsor: boolean) {
     unlock();
   }
   switch (type) {
+    case "predict":
+      check(
+        i === 1 &&
+          m.status === "active" &&
+          !g.prediction &&
+          ["sweet", "savory", "pass"].includes(value),
+      );
+      g.prediction = value;
+      if (value !== "pass" && g.breakfast === value) {
+        g.coins += 20;
+        text = "Prediction matched • +20 coins";
+      } else text = "Prediction recorded";
+      break;
     case "expense":
       check(
         costs[i] &&
@@ -184,25 +170,18 @@ export function apply(g: Game, a: Action, sponsor: boolean) {
         m.status === "active" && m.answer.trim(),
         "Check mission or ask Sara to configure key",
       );
-      if (i === 1 || i === 5)
-        check(
-          g.photos.some((p) => p.mission === i),
-          "Add mission photo",
-        );
-      if (i === 1 || i === 3)
-        check(
-          g.expenses.some((e) => !e.void && e.category === (i === 1 ? 0 : 1)),
-          "Log meal first",
-        );
+      if (i === 2 && m.prompt === field[i].prompt)
+        check(g.route.length, "Explore a district first");
       if (i === 3) check(m.note, "Select lunch");
-      if (value.trim().toLowerCase() !== m.answer.trim().toLowerCase()) {
+      if (value.trim().toLowerCase() !== expected(g, i).trim().toLowerCase()) {
         g.double = false;
         text = "Incorrect • retry";
         break;
       }
       m.boost = g.double;
       g.double = false;
-      m.status = "submitted";
+      if (i === 2) m.status = "submitted";
+      else finish();
       break;
     case "lunch":
       check(i === 3 && m.status === "active" && /^[012]$/.test(value));
@@ -301,7 +280,7 @@ export function apply(g: Game, a: Action, sponsor: boolean) {
           break;
         case "approve":
           check(m.status === "submitted");
-          m.status = "approved";
+          finish();
           break;
         case "reject":
           check(m.status === "submitted");
@@ -358,8 +337,14 @@ export function apply(g: Game, a: Action, sponsor: boolean) {
             "joke",
             "invitation",
             "symbol",
+            "breakfast",
           ] as const)
             if (typeof d[k] === "string") g[k] = d[k];
+          if (d.breakfast !== undefined)
+            check(
+              ["", "sweet", "savory"].includes(d.breakfast),
+              "Choose sweet or savory",
+            );
           if (d.events) {
             check(
               Array.isArray(d.events) &&
@@ -380,6 +365,11 @@ export function apply(g: Game, a: Action, sponsor: boolean) {
               m[k] = d[k];
             }
             check(Number.isInteger(d.xp) && d.xp >= 0 && d.xp <= 5000);
+            if (i === 5 && m.prompt === field[5].prompt && m.answer)
+              check(
+                compass.includes(m.answer.trim().toLowerCase()),
+                "Enter a compass direction or change the puzzle",
+              );
             m.xp = d.xp;
           }
           break;
@@ -405,6 +395,7 @@ export function view(state: Game, sponsor: boolean) {
   const g = structuredClone(state);
   if (!sponsor) {
     g.symbol = "";
+    g.breakfast = "";
     if (!g.final) g.photos = g.photos.filter((p) => p.mission !== 6);
     if (!g.final) g.letter = g.joke = g.timeline = "";
     g.missions.forEach((m) => {

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apply, seed, view, answers } from "../lib/engine";
+import { expected } from "../lib/field";
 import { rank } from "../lib/catalog";
 function fixture() {
   const g = seed();
@@ -39,23 +40,30 @@ test("authorization and redaction", () => {
   run("finale", 0, "", true);
   assert.equal(view(g, false).letter, "secret");
 });
-test("six missions, evidence gates, retry and ranks", () => {
+test("six missions, field verification, retry and ranks", () => {
   const { g, run } = fixture();
   answers.forEach((answer, i) => {
     run("start", i);
     if (i === 3) run("lunch", 3, "2");
-    if ([1, 3, 5].includes(i)) assert.throws(() => run("submit", i, answer));
-    g.photos.push({ id: "fixture", mission: i, caption: "" });
-    if (i === 1 || i === 3) run("expense", i === 1 ? 0 : 1, "2321");
+    if (i === 2) {
+      assert.throws(() => run("submit", i, answer));
+      run("visit", 0);
+    }
     run("submit", i, "wrong");
     assert.equal(g.missions[i].status, "active");
-    run("submit", i, answer);
-    run("approve", i, "", true);
-    run("collect", i);
+    run("submit", i, i === 5 ? expected(g, i) : answer);
+    if (i === 2) {
+      assert.equal(g.missions[i].status, "submitted");
+      assert.throws(() => run("approve", i));
+      run("approve", i, "", true);
+    }
+    assert.equal(g.missions[i].status, "completed");
+    assert.throws(() => run("submit", i, answer));
+    assert.throws(() => run("approve", i, "", true));
     assert.throws(() => run("collect", i));
   });
-  assert.equal(g.xp, 1240);
-  for (const i of [0, 1, 3, 5]) run("visit", i);
+  assert.equal(g.xp, 1270);
+  for (const i of [1, 3, 5]) run("visit", i);
   assert.equal(rank(g.xp), "Legendary Agent");
   assert.deepEqual([499, 500, 850, 1100, 1400].map(rank), [
     "Rookie",
@@ -91,4 +99,36 @@ test("ledger, idempotency and interrupted route", () => {
   run("trigger", 0, "", true);
   run("use", 0, "1");
   assert.equal(g.event, -1);
+});
+test("prediction is sealed, one-time and optional", () => {
+  const { g, run } = fixture();
+  run("skip", 0, "", true);
+  run("start", 1);
+  assert.equal(view(g, false).breakfast, "");
+  run("predict", 1, "savory");
+  assert.equal(g.coins, 120);
+  assert.throws(() => run("predict", 1, "savory"));
+  run("submit", 1, "poppy");
+  assert.equal(g.coins, 145);
+});
+test("older approved games and edited answers remain playable", () => {
+  const { g, run } = fixture();
+  g.missions[0].status = "approved";
+  run("collect");
+  assert.equal(g.xp, 100);
+  g.missions[1].prompt = "Custom";
+  g.missions[1].answer = "example";
+  run("start", 1);
+  run("submit", 1, "Example");
+  assert.equal(g.xp, 250);
+});
+test("final dial changes with actual strategy", () => {
+  const { g, run } = fixture();
+  assert.equal(expected(g, 5), "west");
+  run("visit", 1);
+  assert.equal(expected(g, 5), "north");
+  run("research", 0);
+  assert.equal(expected(g, 5), "east");
+  g.missions[3].note = "2";
+  assert.equal(expected(g, 5), "west");
 });
