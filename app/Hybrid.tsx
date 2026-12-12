@@ -1479,7 +1479,8 @@ function Finale({
       <h2>{g.rank}</h2>
       <div className="bigscore">{g.xp} XP</div>
       <p>
-        {usd(balance)} left · {g.photos.length} photos · {h.fragments.length}/6
+        {usd(balance)} left · {g.photos.length}{" "}
+        {g.photos.length === 1 ? "photo" : "photos"} · {h.fragments.length}/6
         pieces
       </p>
       {g.route.map((n) => (
