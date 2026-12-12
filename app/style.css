@@ -203,3 +203,15 @@ nav button {
     padding: 12px;
   }
 }
+.confetti {
+  color: var(--orange);
+  word-spacing: 8px;
+  text-align: center;
+  animation: drop 1.2s ease-out;
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-120px) rotate(-15deg);
+  }
+}

@@ -60,7 +60,10 @@ export default function Home() {
     queueMicrotask(() =>
       S(Number(new URLSearchParams(location.search).get("mission")) || 0),
     );
-    const cached = localStorage.getItem("brief");
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production")
+      navigator.serviceWorker
+        .register("/offline.js")
+        .catch(() => M("Offline shell unavailable"));
     async function poll() {
       if (busy.current) return;
       busy.current = true;
@@ -79,7 +82,9 @@ export default function Home() {
         }
         O(false);
         set(s);
-        M((old) => (old === "Connecting…" ? "" : old));
+        M((old) =>
+          old === "Connecting…" || old.startsWith("Offline") ? "" : old,
+        );
         const q = JSON.parse(localStorage.getItem("queue") || "[]") as Action[];
         P(q.length);
         if (q.length && q[0].epoch === s.epoch) {
@@ -89,11 +94,12 @@ export default function Home() {
             q.shift();
             localStorage.setItem("queue", JSON.stringify(q));
             P(q.length);
+            M("Expense synchronized");
           } else M("Pending expense needs review");
         }
       } catch {
         O(true);
-        M(cached || "Offline • reconnect to sign in");
+        M(localStorage.getItem("brief") || "Offline • reconnect to sign in");
       } finally {
         busy.current = false;
       }
@@ -106,6 +112,29 @@ export default function Home() {
       clearInterval(t);
     };
   }, []);
+  useEffect(() => {
+    if (!g) return;
+    const n = g.missions.findIndex((m) => m.status === "active");
+    if (n < 0) localStorage.removeItem("brief");
+    else
+      localStorage.setItem(
+        "brief",
+        "Offline • Mission " +
+          (n + 1) +
+          " • " +
+          g.missions[n].xp +
+          " XP. " +
+          [
+            "Compare routes with a safety buffer.",
+            "Photograph breakfast and record its cost.",
+            "Record market observations.",
+            "Eat lunch and keep the receipt.",
+            "Plan a safe connection.",
+            "Capture the view.",
+          ][n] +
+          " Use the printed sheet. Save evidence locally until online.",
+      );
+  }, [g]);
   async function act(
     type: string,
     i = sel,
@@ -164,14 +193,17 @@ export default function Home() {
       set(s);
       O(false);
       M(s.log.at(-1)?.text || "Synced");
-      if (sound) {
-        const c = new AudioContext(),
-          o = c.createOscillator();
-        o.connect(c.destination);
-        o.start();
-        o.stop(c.currentTime + 0.08);
-        o.onended = () => c.close();
-      }
+      if (sound)
+        try {
+          const c = new AudioContext(),
+            o = c.createOscillator();
+          o.connect(c.destination);
+          o.start();
+          o.stop(c.currentTime + 0.08);
+          o.onended = () => c.close();
+        } catch {
+          B(false);
+        }
     } catch {
       O(true);
       if (type === "expense") {
@@ -400,14 +432,6 @@ export default function Home() {
                       onClick={() => {
                         S(i);
                         act("start", i);
-                        localStorage.setItem(
-                          "brief",
-                          "Offline • Mission " +
-                            (i + 1) +
-                            " • " +
-                            m.xp +
-                            " XP. Use printed envelope and record evidence locally.",
-                        );
                       }}
                     >
                       Start mission
@@ -721,6 +745,7 @@ export default function Home() {
             }}
           >
             <select name="mission" defaultValue={sel} aria-label="Mission">
+              {sponsor && <option value={6}>Private finale photo</option>}
               {missions.map((m, i) => (
                 <option key={i} value={i}>
                   Mission {i + 1}
@@ -839,6 +864,9 @@ export default function Home() {
       )}
       {tab === "Finale" && g.final && (
         <article className="reveal">
+          <div aria-hidden="true" className="confetti">
+            ✦ ◆ ● ✦ ◆ ● ✦ ◆ ● ✦ ◆ ● ✦
+          </div>
           <h2>♥ My Favorite Travel Partner</h2>
           <p>{recap}</p>
           {step > 0 && <p>{g.timeline}</p>}

@@ -129,8 +129,8 @@ async function handle(req: NextRequest) {
       const mission = Number(params.get("mission")),
         id = randomUUID();
       check(
-        g.missions[mission] &&
-          g.missions[mission].status !== "locked" &&
+        ((mission === 6 && sponsor) ||
+          (g.missions[mission] && g.missions[mission].status !== "locked")) &&
           g.photos.length < 100,
       );
       g.photos.push({
@@ -151,7 +151,7 @@ async function handle(req: NextRequest) {
   }
   const state = sql
     ? await sql.begin(async (tx) => {
-        await tx`insert into jet.game values(1,${JSON.stringify(seed(false))}::jsonb) on conflict do nothing`;
+        await tx`insert into jet.game values(1,${JSON.stringify(seed(false))}::text::jsonb) on conflict do nothing`;
         const [row] = post
           ? await tx`select data from jet.game where id=1 for update`
           : await tx`select data from jet.game where id=1`;
@@ -159,17 +159,19 @@ async function handle(req: NextRequest) {
         if (file)
           await tx`insert into jet.photos values(${g.photos.at(-1)!.id},${file.body},${file.mime})`;
         if (post)
-          await tx`update jet.game set data=${JSON.stringify(g)}::jsonb where id=1`;
+          await tx`update jet.game set data=${JSON.stringify(g)}::text::jsonb where id=1`;
         return g;
       })
     : (memory = update(memory));
+  if (!sql && a.type === "reset") files.clear();
   if (!sql && file) files.set(memory.photos.at(-1)!.id, file);
   const expires = (Math.floor(Date.now() / 300000) + 2) * 300000;
+  const visible = view(state, sponsor);
   return json({
-    ...view(state, sponsor),
+    ...visible,
     sponsor,
     demo,
-    links: state.photos.map(
+    links: visible.photos.map(
       ({ id }) =>
         "/api/game?photo=" +
         id +

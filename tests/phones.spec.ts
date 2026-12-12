@@ -22,7 +22,9 @@ test("two phones • full trip, reconnect, private media and print", async ({
     await expect(page.getByText(/DEMO • demo/)).toBeVisible();
     await page.getByLabel("Access code").fill(code);
     await click(page, "Enter game →");
-    await expect(page.getByRole("heading",{name:"Escape from Santa Clara"})).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Escape from Santa Clara" }),
+    ).toBeVisible();
   }
   s.on("dialog", (d) => d.accept());
   const state = async (page: Page) =>
@@ -59,6 +61,14 @@ test("two phones • full trip, reconnect, private media and print", async ({
   ]);
   expect((await state(s)).expenses.length).toBe(3);
   await click(p, "Start mission");
+  await expect(p.getByLabel("Puzzle answer")).toBeVisible();
+  await p.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await p.context().setOffline(true);
+  await p.reload();
+  await expect(p.getByText(/Offline • Mission 1/)).toBeVisible();
+  await p.context().setOffline(false);
   await p.getByLabel("Puzzle answer").fill("C");
   await click(p, "Submit for review");
   await expect(
@@ -88,9 +98,19 @@ test("two phones • full trip, reconnect, private media and print", async ({
     await post(s, "approve", i);
     expect((await post(p, "collect", i)).ok()).toBeTruthy();
   }
+  const secretPhoto = await s.request.post(
+    "/api/game?mission=6&caption=surprise",
+    {
+      headers: { origin: baseURL!, "x-game": "1", "Content-Type": "image/png" },
+      data: await s.screenshot(),
+    },
+  );
+  expect(secretPhoto.ok()).toBeTruthy();
+  expect((await state(p)).links.length).toBe(2);
   await click(s, "Sponsor controls");
   await click(s, "Unlock finale");
   await expect(p.getByText(/Open performance/)).toBeVisible({ timeout: 9000 });
+  expect((await state(p)).links.length).toBe(3);
   await click(s, "Print kit");
   await s.emulateMedia({ media: "print" });
   await expect(s.locator(".kit img")).toHaveCount(6);

@@ -150,7 +150,7 @@ export function apply(g: Game, a: Action, sponsor: boolean) {
     g.coins += 25 + (has(10) ? 15 : 0);
     if (i === 1 || i === 3) g.coins += has(4) ? 20 : 0;
     if (i === 3) {
-      const n = Number(m.note);
+      const n = Number(m.note || "1");
       g.coins += [45, 20, 0][n];
       g.xp += [0, 30, 65][n];
     }
@@ -163,7 +163,7 @@ export function apply(g: Game, a: Action, sponsor: boolean) {
       check(
         costs[i] &&
           /^[1-9]\d{0,6}$/.test(value) &&
-          (!photo || g.photos.some((p) => p.id === photo)),
+          (!photo || g.photos.some((p) => p.id === photo && p.mission !== 6)),
       );
       g.expenses.push({
         id,
@@ -405,6 +405,7 @@ export function view(state: Game, sponsor: boolean) {
   const g = structuredClone(state);
   if (!sponsor) {
     g.symbol = "";
+    if (!g.final) g.photos = g.photos.filter((p) => p.mission !== 6);
     if (!g.final) g.letter = g.joke = g.timeline = "";
     g.missions.forEach((m) => {
       m.answer = "";
