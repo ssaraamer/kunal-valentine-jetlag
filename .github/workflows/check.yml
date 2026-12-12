@@ -40,10 +40,10 @@ jobs:
           persist-credentials: false
       - name: Check deployment credential
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL }}
         run: |
           if [[ -z "$VERCEL_TOKEN" ]]; then
-            echo "::error::Set VERCEL_TOKEN in Settings → Secrets and variables → Actions, then start a new run."
+            echo "::error::Set VERCEL in Settings → Secrets and variables → Actions, then start a new run."
             exit 1
           fi
       - uses: actions/setup-node@v4
@@ -54,7 +54,7 @@ jobs:
         run: npm install --global vercel@69.1.0
       - name: Load Vercel project settings
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL }}
         run: vercel pull --yes --environment="$TARGET" --token="$VERCEL_TOKEN"
       - name: Build for Vercel
         run: |
@@ -74,7 +74,7 @@ jobs:
           fi
       - name: Publish tested build
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL }}
         run: |
           args=(--prebuilt --yes --token="$VERCEL_TOKEN" --meta "sourceRevision=$GITHUB_SHA")
           if [[ "$TARGET" == production ]]; then
