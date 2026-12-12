@@ -87,3 +87,12 @@ This section supersedes earlier conflicting UI, mission, review and reward instr
 Check objective solutions on the server. Credit rewards once in the successful transaction, including after human verification. Preserve support for older saved puzzles, pending reviews, earned balances, custom answers, recovery and private data. No database reset or paid service. Live operations show Sara the current task, next envelope, answer, verification instructions and recovery actions. Keep editing and trip preparation separate.
 
 Play through login to ending in two mobile contexts. Capture iPhone-sized Playwright screenshots for each major screen and include them in the PR using only disposable demo data. Inspect action clarity, enjoyment, polish, brevity, personalization and first-time comprehension. Recheck privacy, retries, offline behavior, reduced motion and printed materials.
+
+## Hybrid edition • controlling revision for new games
+
+Follow the approved PROJECT_0214_CODEX.md and the supplied 20-page player kit, private three-page sponsor kit and one-page fragment sheet. They supersede any conflicting content or mechanics above. Keep the handoff, official PDFs, private key, code, gift text and media out of source and demo data. Keep pre-hybrid saves playable with their original rules. Do not reset private data or silently migrate a running game.
+
+- The Draft → The Great Pastry Heist → The San Francisco Takeover → The Negotiation → The Endgame → The Final Transmission. Use the approved text in lib/trip.ts, physical challenges and rewards in lib/hybrid.ts. Do not invent substitute puzzles. Only Sara may authorize safe field changes.
+- Every player and sponsor view must identify the current mission, goal and next instruction. Use the printed navy masthead, orange stripe, blue and cream cards, condensed type, schematic map and travel photography. Preserve mobile Mission / Map / Wallet / Gear and Live / Prepare / Edit / Wallet. Keep one primary stage action. Never ask the driver to use the phone.
+- Keep scoring, spending, private information, one-time bonuses, signed media, sponsor checks and the final release server-authoritative. Never gate the ending on points, timing, food choices or all pieces being available. Verify role isolation and old saves alongside all branching rules.
+- Rehearse both roles through the finale at 390 × 844. Review and include safe sample screenshots for all major views. Keep private print previews local. No paid services, publishing private content or merging without explicit approval.
