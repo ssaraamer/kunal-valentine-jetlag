@@ -1,6 +1,13 @@
 import { prices, edges, rank, costs, items, tech } from "./catalog";
 import { field, expected, compass } from "./field";
-export const answers = ["c", "poppy", "pier", "bc", "bay express", "west"];
+export const answers = [
+  "c",
+  "poppy",
+  "pier",
+  "ac/bc/cd",
+  "bay express",
+  "west",
+];
 export function seed(demo = true) {
   return {
     epoch: crypto.randomUUID(),
@@ -173,6 +180,7 @@ export function apply(g: Game, a: Action, sponsor: boolean) {
       if (i === 2 && m.prompt === field[i].prompt)
         check(g.route.length, "Explore a district first");
       if (i === 3) check(m.note, "Select lunch");
+      check(expected(g, i).trim(), "Ask Sara to set the key");
       if (value.trim().toLowerCase() !== expected(g, i).trim().toLowerCase()) {
         g.double = false;
         text = "Incorrect • retry";
@@ -203,6 +211,11 @@ export function apply(g: Game, a: Action, sponsor: boolean) {
           !g.route.includes(i) &&
           (g.scan || edges[prev].includes(i) || (!g.route.length && i === 0)),
       );
+      if (!g.route.length && g.missions[2].status === "active") {
+        if (i === 0) g.missions[2].hinted = true;
+        if (i === 1) g.coins += 20;
+        if (i === 2) g.xp += 40;
+      }
       g.route.push(i);
       g.coins += 10 + i * 2 + (has(0) ? 10 : 0);
       g.xp +=
@@ -365,6 +378,11 @@ export function apply(g: Game, a: Action, sponsor: boolean) {
               m[k] = d[k];
             }
             check(Number.isInteger(d.xp) && d.xp >= 0 && d.xp <= 5000);
+            if (i === 3 && m.prompt === field[i].prompt && m.answer)
+              check(
+                /^([abcd]{2}\/){2}[abcd]{2}$/i.test(m.answer),
+                "Set three pairs in order, separated by /",
+              );
             if (i === 5 && m.prompt === field[5].prompt && m.answer)
               check(
                 compass.includes(m.answer.trim().toLowerCase()),

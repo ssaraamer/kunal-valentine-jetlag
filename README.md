@@ -4,6 +4,12 @@ Valentine’s Day Special • Project 0214 • Saturday, February 13, 2027
 
 Sara runs the game and pays. Kunal chooses the route and records actual expenses. Plan for 8:45 AM–5:45 PM Pacific including the return drive. Leave a buffer, eat both meals, avoid pork and never rush. See [AGENTS.md](AGENTS.md) for the approved specification.
 
+## Field edition
+
+Follow the orange action on the current mission. Kunal can put his phone away for the physical tasks. The top bar opens Wallet and the travel kit. The kit adds the territory map at stop three and equipment at stop five. Sara runs the clock and envelopes from Live. Prepare and Edit are separate.
+
+New games use the interactive missions. No migration or reset is needed for existing game rows. Existing custom and earlier mission prompts keep their stored content and use a text answer when they differ from the illustrated puzzles. Existing submitted and approved states remain recoverable. Back up the database before a production release. No personal data belongs in the public demo.
+
 ## Rehearse locally
 
 Use Node 24 and npm. Run `npm ci`, then `DEMO=true npm run dev` and open http://localhost:3000 in two separate browser profiles. Choose Kunal in one profile and Sara in the other. Use fictional data only. Demo runs in one server process and forgets everything on restart. For a production-like rehearsal including offline reload, run `npm run build` followed by `DEMO=true npm start`. A multi-instance preview can lose demo state between requests.
@@ -15,7 +21,7 @@ Use Node 24 and npm. Run `npm ci`, then `DEMO=true npm run dev` and open http://
 - Optional database integration test uses an **empty disposable local TLS PostgreSQL database**. Set DATABASE_URL with 127.0.0.1 as host, trust its test CA via NODE_EXTRA_CA_CERTS and run `DEMO=false npx tsx tests/postgres.integration.ts`. This applies the migration and writes fixtures. Use a fresh database each run.
 - GitHub Actions runs the first two checks on pushes and pull requests. Check the PR before merging.
 
-## Automatic deployment of the V2 demo
+## Automatic deployment of the demo
 
 The [Check workflow](.github/workflows/check.yml) publishes the existing [guided demo](https://project-0214-guided.vercel.app) using GitHub Actions. The project and team IDs in the workflow are public identifiers. Keep DEMO=true in both Vercel environments on this project. This demo has disposable in-memory state. A deployment can clear practice progress. V1 is separate.
 
@@ -37,11 +43,13 @@ Use a separate project for the real event. The workflow above targets only the d
 
 ## Operate
 
-- Before sharing the invitation, tap Edit. Fill in the symbol (sun or moon), invitation, timeline, joke and letter. Preserve event order and stated mechanics. In Mission editor expand each envelope and replace the sample puzzle, hint, venue and key together. **The published puzzle examples have public solutions.** Production starts with blank keys. Matching ignores case and surrounding whitespace. Test changed puzzles on paper or in staging. Use Help → Evidence locker → Private finale photo for surprises. Regular evidence is shared immediately.
+- Before sharing the invitation, tap Edit. Fill in the secret breakfast choice (sweet or savory), symbol (sun or moon), invitation, timeline, joke and letter. Preserve event order and stated mechanics. In Mission editor expand each envelope and replace the sample puzzle, hint, venue and key together. **The published puzzle examples have public solutions.** Production starts with blank keys. Matching ignores case and surrounding whitespace. Test changed puzzles on paper or in staging. Use Help → Evidence locker → Private finale photo for surprises. Regular evidence is shared immediately.
 - On Sara’s Live screen tap **What to print** or choose **Prepare → Print kit**. Text just the invitation a few days ahead. Pick Game day and print once, single-sided. Keep the welcome letter loose. Cut each QR label from the matching puzzle sheet, tape it to a numbered envelope and seal the puzzle inside. Carry all six with pens, power bank, layers and rain protection. Print Twist cards separately if desired. Keep the Sara only key private. No advance visit needed.
-- Start the clock on Live. Give Kunal the envelope shown when it is ready. On Home, Kunal follows the orange button to start, add required photos and meal costs, solve the puzzle, submit and collect. He can open Need a hint? in the same card. Sara sees pending reviews on Live. Use Emergency controls to pause a mission or unlock the finale. For a receipt, upload first and select its number in Wallet. Sara checks the photos and performances, approves or rejects, then Kunal collects. Verify the lunch target against actual spending with flexibility. To correct spending, reverse a line and log its replacement. No bank connection.
-- On Home, use Plan your route for connected stops, Inventory to activate an item, Shop to buy items or Technology tree for lasting upgrades. Route claims are on the honor system. Sara verifies hidden bonuses. Research prerequisites run top to bottom in each branch. Active boosts double base mission XP on a correct submission. A wrong answer uses the boost without losing earned XP. Trigger optional cards manually. Dismiss anything uncomfortable. Clear expired cards with Dismiss. The clock pauses optional deadlines and never blocks a mission.
-- Use indoor markets, seated observation, printed clues or a sheltered view in poor weather. Sara can reveal, pause, skip or override, award a bonus and unlock the performance review at any time. Save the recap in Help. No production reset button exists. For a fresh event use a new database after securely backing up the old one. Only the disposable demo accepts the typed reset phrase.
+- Start the clock on Live. Give Kunal the envelope shown when ready. Correct answers award automatically. Only the third mission requires Sara to verify an in-person discovery or optional photo. Sara can skip, override or open the ending at any time. The final dispatch opens the review and private letter. No score gate.
+- For built-in prompts, enter the route letter, decoded topping, hiding place, three ordered menu pairs separated by /, transit line name and initial compass direction. The built-in dial starts west. Sara sees the derived answer on Live. For private alternatives change both prompt and key. Use custom puzzles if Kunal may have seen the public demo. Never enter real content in a shared demo.
+- The first district pays a clue, coins or XP. Lunch targets change both fictional credit limits and rewards. Do not require a particular real purchase. The first territory, lunch target and number of researched upgrades rotate the final compass. If a stop was skipped the dial uses the first district or first lunch option as a fallback. In the transit challenge a boost doubles base XP on the first correct attempt and is consumed on a miss. A curse can be dismissed, canceled with immunity or performed for a sponsor-verified bonus. No real wagers.
+- Log actual purchases in Wallet whenever convenient. For receipts, upload a photo first and select its number. Reverse errors and log replacements. Receipt-linked photos stay out of the finale slideshow. Use a separate private finale photo for surprises.
+- Use indoor markets, seated observation, printed clues or a sheltered view in poor weather. Sara can reveal, pause, skip or override, award a bonus and unlock the performance review at any time. Save the recap under Rules, recap & sign out. No production reset button exists. For a fresh event use a new database after securely backing up the old one. Only the disposable demo accepts the typed reset phrase.
 - Both screens poll every three seconds. While offline, keep the screen open or reload the cached shell for a brief. Use the paper sheet. Only expenses queue automatically on network failure. Keep local photos and note other actions on paper. Reconnect with the same browser, wait for pending entries to clear and compare Wallet and Flight record on both phones before retrying. Discard pending entries only after reconciliation. Timestamps reflect server receipt.
 - Storage uses private PostgreSQL binary rows instead of separate object storage for a single event with at most 100 photos, each at most 3.5 MB. Export JPEG, PNG or WebP before upload. Signed URLs require the issuing session and expire within ten minutes. Avoid sensitive receipt details. The server locks one game row for each mutation and records action IDs, role, time and score. Use an encrypted database backup for recovery. Protect database owner credentials.
 
@@ -54,3 +62,8 @@ Use a separate project for the real event. The workflow above targets only the d
 - [ ] Sara supplies private content and validates keys, bagel and lunch availability, dietary needs, scenic stop, accessibility, parking, transit, weather and return time near the date. Rehearse the fallback route, pack and carry the sealed kit.
 
 The game is not event-ready until the remaining checks are complete.
+
+
+## Visual review
+
+[Playwright gallery](docs/field-edition/README.md) • demo only. The two-phone test captures 390 × 844 screenshots in the Playwright output directory. It also checks the opening at 320, 375 and 430 CSS pixels wide. To update the gallery, run the demo e2e suite and review each image before copying. Never capture or commit personal photos, answers, letters or credentials. Travel photography is bundled locally from [Unsplash](https://unsplash.com/license). [Source URLs](public/trip/credits.txt) follow the image numbers. Barlow fonts are bundled via Fontsource. The menu artwork is original SVG.

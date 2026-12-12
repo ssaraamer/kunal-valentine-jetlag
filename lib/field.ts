@@ -20,7 +20,7 @@ export const field = [
   {
     title: "Escape from Santa Clara",
     venue: "Santa Clara",
-    goal: "Find the cheapest escape to San Francisco that survives a parking delay.",
+    goal: "Pick a backup parking spot with Sara. Find the cheapest route that survives a delay.",
     prompt:
       "Parking time doubles. Add a 10-minute safety buffer. Which route costs least and still takes at most 80 minutes?",
     hint: "Count parking twice. The cheapest fare runs over time.",
@@ -48,7 +48,7 @@ export const field = [
     venue: "Lunch stop",
     goal: "Trade coin income for experience. Build the strongest two-dish lunch.",
     prompt:
-      "Spend up to 32 imaginary credits on two different dishes. Maximize energy.",
+      "Pick two different dishes. Maximize energy within your contract’s credit limit.",
     hint: "Compare the two pairs costing exactly 32.",
     task: "Choose a no-pork lunch together. The real target is flexible. The puzzle uses imaginary prices.",
   },
@@ -84,22 +84,18 @@ export function turns(g: Game) {
     g.research.length % 4,
   ];
 }
+export const limits = [29, 32, 39];
+export const perks = ["Free clue", "20 extra coins", "40 extra XP"];
 export function expected(g: Game, i: number) {
   const m = g.missions[i];
+  if (i === 3 && m.prompt === field[i].prompt && m.answer.includes("/"))
+    return m.answer.split("/")[Number(m.note || 1)] || "";
   if (i !== 5 || m.prompt !== field[i].prompt || !m.answer) return m.answer;
   const start = compass.indexOf(m.answer.trim().toLowerCase());
   return start < 0
     ? m.answer
     : compass[(start + turns(g).reduce((a, b) => a + b, 0) + 8) % 4];
 }
-export const physical = [
-  "Choose a backup parking spot.",
-  "Guess Sara’s order aloud.",
-  "Point out your discovery to Sara.",
-  "Agree on a lunch budget.",
-  "Spot two forms of transit.",
-  "Take in the view together.",
-];
 export const handoff = [
   "Travel to your bagel stop. Open 02 when you arrive.",
   "Head into the city. Open 03 to pick your district.",
@@ -126,12 +122,13 @@ export function paper(i: number) {
       .join("\n"),
     "Bakery intercept • SRSSB",
     witnesses.map((w) => w.join(" • ")).join("\n"),
-    menu
-      .map(
-        ([id, name, cost, power]) =>
-          id + " " + name + " • " + cost + " credits • " + power + " energy",
-      )
-      .join("\n"),
+    "Investor 29 • Diplomat 32 • Explorer 39 credits\n" +
+      menu
+        .map(
+          ([id, name, cost, power]) =>
+            id + " " + name + " • " + cost + " credits • " + power + " energy",
+        )
+        .join("\n"),
     services
       .map(
         ([name, t, r, w]) =>

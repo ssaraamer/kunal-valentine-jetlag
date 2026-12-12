@@ -51,7 +51,7 @@ test("six missions, field verification, retry and ranks", () => {
     }
     run("submit", i, "wrong");
     assert.equal(g.missions[i].status, "active");
-    run("submit", i, i === 5 ? expected(g, i) : answer);
+    run("submit", i, i === 5 || i === 3 ? expected(g, i) : answer);
     if (i === 2) {
       assert.equal(g.missions[i].status, "submitted");
       assert.throws(() => run("approve", i));
@@ -131,4 +131,39 @@ test("final dial changes with actual strategy", () => {
   assert.equal(expected(g, 5), "east");
   g.missions[3].note = "2";
   assert.equal(expected(g, 5), "west");
+});
+test("contract budgets have unique optimal pairs and bind the server answer", async () => {
+  const { limits, menu } = await import("../lib/field");
+  for (const [n, limit] of limits.entries()) {
+    const { g, run } = fixture();
+    run("reveal", 3, "", true);
+    run("start", 3);
+    run("lunch", 3, String(n));
+    const pairs = menu
+      .flatMap(([id, , cost, power], i) =>
+        menu
+          .slice(i + 1)
+          .filter((d) => cost + d[2] <= limit)
+          .map(([key, , , p]) => ({
+            value: (id + key).toLowerCase(),
+            score: power + p,
+          })),
+      )
+      .sort((a, b) => b.score - a.score);
+    assert.ok(pairs[0].score > pairs[1].score);
+    run("submit", 3, pairs[0].value);
+    assert.equal(g.missions[3].status, "completed");
+  }
+});
+test("each initial lead pays its unique perk once", () => {
+  for (const i of [0, 1, 2]) {
+    const { g, run } = fixture();
+    run("reveal", 2, "", true);
+    run("start", 2);
+    run("visit", i);
+    assert.equal(g.missions[2].hinted, i === 0);
+    assert.equal(g.coins, 110 + 2 * i + (i === 1 ? 20 : 0));
+    assert.equal(g.xp, i === 2 ? 70 : 30);
+    assert.throws(() => run("visit", i));
+  }
 });
