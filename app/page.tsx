@@ -2,27 +2,19 @@
 /* eslint-disable @next/next/no-img-element */
 import { useState, useEffect, useRef } from "react";
 import type { Game, Action } from "../lib/engine";
+import { costs, targets, zones, items, rank } from "../lib/catalog";
+import { Live } from "./Guided";
 import {
-  costs,
-  targets,
-  zones,
-  edges,
-  tasks,
-  tech,
-  effects,
-  items,
-  uses,
-  prices,
-  rank,
-} from "../lib/catalog";
-import {
-  PlayerHome,
-  Live,
-  choices,
-  minutes,
-  places,
-  stopReward,
-} from "./Guided";
+  Entry,
+  Brand,
+  Strip,
+  Kit,
+  Mission,
+  Celebration,
+  Ending,
+  MapBoard,
+} from "./Flight";
+import { Equipment } from "./Equipment";
 import PrintKit from "./PrintKit";
 type State = Game & { links: string[]; demo: boolean; sponsor: boolean };
 const money = (n: number) =>
@@ -81,6 +73,38 @@ export default function Home() {
     [sel, S] = useState(0),
     [sound, B] = useState(false),
     [step, F] = useState(0);
+  const [reward, showReward] = useState<{
+    i: number;
+    xp: number;
+    coins: number;
+  }>();
+  const previous = useRef<State | undefined>(undefined);
+  function receive(state: State) {
+    const old = previous.current;
+    if (!state.sponsor && old?.epoch === state.epoch && !old.sponsor) {
+      const n = state.missions.findIndex(
+        (m, i) =>
+          m.status === "completed" && old.missions[i].status !== "completed",
+      );
+      if (n >= 0) {
+        const k = state.log.findLastIndex((l) =>
+          ["submit", "approve", "override", "collect", "use"].some(
+            (action) => l.text === action + " " + (n + 1),
+          ),
+        );
+        const before = state.log[k - 1] || old,
+          after = state.log[k] || state;
+        showReward({
+          i: n,
+          xp: after.xp - before.xp,
+          coins: after.coins - before.coins,
+        });
+        window.scrollTo(0, 0);
+      }
+    }
+    previous.current = state;
+    set(state);
+  }
   const busy = useRef(false);
   const stage = g?.missions.map((m) => m.status).join("/");
   useEffect(() => {
@@ -109,6 +133,9 @@ export default function Home() {
         if (r.status === 401) {
           D(s.demo);
           set(undefined);
+          previous.current = undefined;
+          showReward(undefined);
+          F(0);
           M((old) => (old === "Connecting…" ? "" : old));
           return;
         }
@@ -117,7 +144,7 @@ export default function Home() {
           return;
         }
         O(false);
-        set(s);
+        receive(s);
         M((old) =>
           old === "Connecting…" || old.startsWith("Offline") ? "" : old,
         );
@@ -126,7 +153,7 @@ export default function Home() {
         if (q.length && q[0].epoch === s.epoch) {
           const retry = await send(q[0]);
           if (retry.ok) {
-            set(await retry.json());
+            receive(await retry.json());
             q.shift();
             localStorage.setItem("queue", JSON.stringify(q));
             P(q.length);
@@ -232,32 +259,33 @@ export default function Home() {
           M(data.error || "Please try signing in again");
           return;
         }
-        set(data);
+        receive(data);
         go("Home");
         M("");
         return;
       }
-      set(s);
+      receive(s);
       O(false);
       const feedback: Record<string, string> = {
-        start: "Mission started",
+        start: "",
+        predict: s.log.at(-1)?.text || "",
         upload: "Photo saved",
         expense: "Expense logged",
-        submit: "Sent to Sara for review",
+        submit: "",
         collect: "Reward collected",
-        approve: "Approved • Kunal can collect his reward",
+        approve: "Verified • Reward credited",
         reject: "Sent back for another try",
         edit: "Changes saved",
         use: "Item used",
         buy: "Added to your bag",
         hint: "Clue revealed",
         clock: s.started ? "Clock running" : "Clock paused",
-        lunch: "Lunch target selected",
+        lunch: "",
       };
       M(
         s.log.at(-1)?.text === "Incorrect • retry"
           ? "Try another answer"
-          : feedback[type] || "Game updated",
+          : (feedback[type] ?? ""),
       );
       if (sound)
         try {
@@ -283,72 +311,9 @@ export default function Home() {
       busy.current = false;
     }
   }
-  const banner = (
-    <header>
-      <strong>✈ JET LAG</strong>
-      <span>PROJECT 0214</span>
-    </header>
-  );
   if (!g)
     return (
-      <main>
-        {banner}
-        <section className="hero">
-          <small>CLASSIFIED MAIL　 /　 13 FEB 2027</small>
-          <h1>
-            JET <em>LAG</em>
-          </h1>
-          <h2>The Kunal Edition</h2>
-          <p>Valentine’s Day Special</p>
-        </section>
-        <article>
-          {!demo && (
-            <>
-              <h2>Enter your access code</h2>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  act(
-                    "login",
-                    0,
-                    String(new FormData(e.currentTarget).get("code")),
-                  );
-                }}
-              >
-                <input
-                  name="code"
-                  aria-label="Access code"
-                  type="password"
-                  required
-                  placeholder="Access code"
-                />
-                <button>Enter game →</button>
-              </form>
-            </>
-          )}
-          <p role="status">{msg}</p>
-          {demo && (
-            <div className="demo">
-              <small>DEMO • PRACTICE ONLY</small>
-              <h2>Choose a role to try</h2>
-              <button
-                className="primary"
-                onClick={() => act("login", 0, "demo-sponsor")}
-              >
-                Sara · Set up & print
-              </button>
-              <button onClick={() => act("login", 0, "demo-player")}>
-                Kunal · Play the missions
-              </button>
-              <p>
-                Shared practice game. Use sample photos and text only. To switch
-                roles, tap Help → Sign out.
-              </p>
-            </div>
-          )}
-        </article>
-        <footer>The Sara Foundation for Questionable Adventures</footer>
-      </main>
+      <Entry demo={demo} msg={msg} login={(code) => act("login", 0, code)} />
     );
   const { sponsor, missions, coins, xp, route } = g;
   const completed = missions.filter((m) => m.status === "completed").length;
@@ -372,8 +337,7 @@ export default function Home() {
     missions[next]?.status === "active"
       ? next
       : missions.findIndex((m) => m.status === "active");
-  const openStops = choices(g);
-  const price = (i: number) => prices[i] - (g.research.includes(3) ? 5 : 0);
+
   const guided = { game: g, index: next, act, go, pending };
   const spent = (i?: number) =>
     g.expenses.reduce(
@@ -458,29 +422,28 @@ export default function Home() {
     );
   }
   return (
-    <main>
-      {banner}
-      <section className="hero compact">
-        <small>
-          {g.demo ? "DEMO • " : ""}
-          {sponsor ? "SARA" : "KUNAL / " + rank(xp)} • {clock}{" "}
-          {g.started ? "left" : "paused"}
-        </small>
-        <div className="resources" key={xp + "-" + coins}>
-          <div>
-            <b>{xp} XP</b>Score
-          </div>
-          <div>
-            <b>{coins}</b>Coins
-          </div>
-          <div>
-            <b>{completed}/6</b>Solved
-          </div>
-          <div>
-            <b>{money(20000 - spent())}</b>Budget left
-          </div>
-        </div>
-      </section>
+    <main
+      className={
+        sponsor
+          ? "desk"
+          : "player " +
+            (tab === "Home" || tab === "Finale" ? "full" : "utility")
+      }
+    >
+      {sponsor && (
+        <header>
+          <Brand />
+          <small>SARA / MISSION CONTROL</small>
+        </header>
+      )}
+      <Strip
+        sponsor={sponsor}
+        money={money(20000 - spent())}
+        clock={clock}
+        coins={coins}
+        paused={!g.started}
+        go={go}
+      />
       <div role="status" className="status">
         {offline ? "OFFLINE • " : ""}
         {pending > 0 && pending + " pending • "}
@@ -505,9 +468,13 @@ export default function Home() {
             {sponsor ? "Review needed" : "Collect your reward"} →
           </button>
         )}
-      {g.final && (
-        <button onClick={() => go("Finale")}>♥ Open performance review</button>
-      )}
+      {g.final &&
+        tab !== "Finale" &&
+        (sponsor || tab !== "Home" || next >= 0) && (
+          <button onClick={() => go("Finale")}>
+            ♥ Open performance review
+          </button>
+        )}
       {tab !== "Home" && (
         <button className="back" onClick={() => go("Home")}>
           ← {sponsor ? "Live game" : "Home"}
@@ -525,8 +492,39 @@ export default function Home() {
           </select>
         </label>
       )}
+      {tab === "Kit" && <Kit {...guided} />}
+      {tab === "Home" && !sponsor && g.event >= 0 && (
+        <button
+          className="twistFlag"
+          onClick={() => document.getElementById("twist")?.scrollIntoView()}
+        >
+          Twist from Sara ↓
+        </button>
+      )}
       {tab === "Home" &&
-        (sponsor ? <Live {...guided} /> : <PlayerHome {...guided} />)}
+        (sponsor ? (
+          <Live {...guided} />
+        ) : reward ? (
+          <Celebration
+            {...reward}
+            done={() => {
+              showReward(undefined);
+              window.scrollTo(0, 0);
+            }}
+          />
+        ) : next < 0 && g.final ? (
+          <Ending
+            game={g}
+            step={step}
+            advance={() => {
+              F(step + 1);
+              window.scrollTo(0, 0);
+            }}
+            spent={money(spent())}
+          />
+        ) : (
+          <Mission key={next + "-" + missions[next]?.status} {...guided} />
+        ))}
       {g.event >= 0 && ["Home", "Control"].includes(tab) && (
         <article id="twist">
           <small>
@@ -549,6 +547,11 @@ export default function Home() {
             sponsor && (
               <button onClick={() => act("verify")}>Verify +35 XP</button>
             )
+          )}
+          {g.event < 4 && g.bag[1] > 0 && (
+            <button onClick={() => act("use", Math.max(0, next), "1")}>
+              Use immunity
+            </button>
           )}
           <button onClick={() => act("decline")}>Dismiss</button>
         </article>
@@ -686,232 +689,33 @@ export default function Home() {
       {tab === "Route" && (
         <>
           <h2>Choose your next stop</h2>
-          <p>
-            {route.length
-              ? "Your path • " + route.map((n) => zones[n]).join(" → ")
-              : "Start at the Waterfront, Chinatown or Downtown."}{" "}
-            Visit one of the available places, then finish its task to earn the
-            reward. Times are estimates.
-          </p>
-          <p className="note">
-            {openStops.length
-              ? "Available now • " + openStops.map((n) => zones[n]).join(", ")
-              : "No adjacent stops left. Check your bonuses or use a Territory Scanner."}
-          </p>
+          {!sponsor && <MapBoard {...guided} />}
           <details>
-            <summary>How routes work</summary>
+            <summary>Route rules</summary>
             <p>
-              Lines connect neighboring districts. After each stop you can visit
-              any unclaimed neighbor. A Territory Scanner opens all districts.
-              Third stop earns an extra 50 XP. In poor weather, research the
-              same subject from shelter.
+              Visit any connected stop. The third adds 50 XP. Use a scanner for
+              nonadjacent stops. Times are estimates.
             </p>
-            <svg
-              viewBox="0 0 340 236"
-              aria-label="Connected San Francisco districts"
-            >
-              {edges.map((links, i) =>
-                links.map((j) => (
-                  <line
-                    key={i + "-" + j}
-                    x1={[270, 170, 260, 85, 70, 205][i]}
-                    y1={[38, 100, 176, 164, 46, 220][i]}
-                    x2={[270, 170, 260, 85, 70, 205][j]}
-                    y2={[38, 100, 176, 164, 46, 220][j]}
-                    stroke="#2864c7"
-                    strokeWidth="3"
-                  />
-                )),
-              )}
-              {zones.map((name, i) => (
-                <g
-                  key={name}
-                  transform={
-                    "translate(" +
-                    [270, 170, 260, 85, 70, 205][i] +
-                    "," +
-                    [38, 100, 176, 164, 46, 220][i] +
-                    ")"
-                  }
-                >
-                  <rect
-                    x="-57"
-                    y="-15"
-                    width="114"
-                    height="30"
-                    rx="8"
-                    fill={openStops.includes(i) ? "#2864c7" : "#102c54"}
-                  />
-                  <text textAnchor="middle" fill="white" y="5" fontSize="15">
-                    {name}
-                  </text>
-                </g>
-              ))}
-            </svg>
           </details>
-          {[
-            ...openStops,
-            ...zones.map((_, i) => i).filter((i) => !openStops.includes(i)),
-          ].map((i) => (
+          {route.map((i) => (
             <article key={i}>
-              <small>
-                {route.includes(i)
-                  ? "✓ VISITED"
-                  : openStops.includes(i)
-                    ? "AVAILABLE • allow " + minutes[i] + " min"
-                    : "CONNECT VIA " +
-                      edges[i].map((n) => zones[n]).join(" or ")}
-              </small>
-              <h2>{zones[i]}</h2>
-              <b>{places[i]}</b>
-              <p>{tasks[i]}</p>
-              {!route.includes(i) && <p>{stopReward(g, i)}</p>}
-              {openStops.includes(i) && (
-                <button onClick={() => act("visit", i)}>
-                  I did this task • Claim reward
-                </button>
+              <small>VISITED • {zones[i]}</small>
+              <h2>{g.hidden[i]}</h2>
+              <p>
+                {g.bonus.includes(i)
+                  ? "✓ Verified"
+                  : "Show Sara for 45 bonus XP."}
+              </p>
+              {!g.bonus.includes(i) && sponsor && (
+                <button onClick={() => act("bonus", i)}>Verify</button>
               )}
-              <p>Connects to {edges[i].map((n) => zones[n]).join(", ")}</p>
-              <details>
-                <summary>Bonus task • 45 XP</summary>
-                <p>
-                  {g.hidden[i] ||
-                    "Visit this stop or unlock route intelligence to reveal the task."}
-                </p>
-                {g.bonus.includes(i) ? (
-                  "✓ Verified"
-                ) : sponsor && route.includes(i) ? (
-                  <button onClick={() => act("bonus", i)}>Verify</button>
-                ) : (
-                  "Sara verifies this bonus."
-                )}
-              </details>
             </article>
           ))}
+          {sponsor && route.length === 0 && <p>No territory claimed yet.</p>}
         </>
       )}
       {["Shop", "Inventory", "Technology"].includes(tab) && (
-        <div className="strategy">
-          {["Shop", "Inventory", "Technology"].map((t) => (
-            <button key={t} aria-pressed={tab === t} onClick={() => go(t)}>
-              {labels[t] || t}
-            </button>
-          ))}
-        </div>
-      )}
-      {tab === "Shop" && (
-        <>
-          <h2>Shop • {coins} coins</h2>
-          <p>
-            Spend game coins here. Purchases go to Inventory. You choose when to
-            use them.
-          </p>
-          {items.map((name, i) => (
-            <article key={name}>
-              <small>{g.bag[i]} OWNED</small>
-              <h2>{name}</h2>
-              <p>{uses[i]}</p>
-              <button disabled={coins < price(i)} onClick={() => act("buy", i)}>
-                Buy • {price(i)} coins
-              </button>
-            </article>
-          ))}
-        </>
-      )}
-      {tab === "Inventory" && (
-        <>
-          <h2>Inventory</h2>
-          <p>
-            {active < 0
-              ? "Start a mission on Home to use mission items."
-              : "Mission items target " + missions[active].title + "."}
-          </p>
-          {g.double && <b>Double XP is armed for your next answer.</b>}
-          {!g.bag.some(Boolean) &&
-            !g.research.includes(6) &&
-            !g.research.includes(11) && (
-              <p>Your bag is empty. Visit Shop to buy items.</p>
-            )}
-          {items.map((name, i) => {
-            const free =
-              (i === 4 && g.research.includes(6)) ||
-              (i === 6 && g.research.includes(11));
-            if (!g.bag[i] && !free) return null;
-            const blocked = [
-              g.leak,
-              g.event < 0 || g.event > 3,
-              g.double,
-              g.scan,
-              active < 0 || missions[active].hinted,
-              false,
-              active < 0,
-            ][i];
-            return (
-              <article key={name}>
-                <h2>
-                  {name} × {g.bag[i]}
-                </h2>
-                <p>{uses[i]}</p>
-                {blocked ? (
-                  <p>
-                    {i === 1
-                      ? "Available when a curse is active."
-                      : active < 0 && (i === 4 || i === 6)
-                        ? "Requires an active mission."
-                        : "Already active."}
-                  </p>
-                ) : (
-                  <button
-                    onClick={() => act("use", Math.max(0, active), String(i))}
-                  >
-                    Use {free ? "for free" : "one"}
-                  </button>
-                )}
-              </article>
-            );
-          })}
-        </>
-      )}
-      {tab === "Technology" && (
-        <>
-          <h2>Technology tree</h2>
-          <p>
-            Spend coins to keep an advantage for the rest of the trip. Follow
-            each branch from top to bottom or invest in a different branch.
-          </p>
-          {tech.map((v, i) => (
-            <div key={v}>
-              {i % 3 === 0 && (
-                <h2>
-                  {
-                    ["Logistics", "Commerce", "Intelligence", "Diplomacy"][
-                      i / 3
-                    ]
-                  }
-                </h2>
-              )}
-              <article>
-                <b>{v}</b>
-                <p>{effects[i]}</p>
-                {i % 3 !== 0 && !g.research.includes(i - 1) && (
-                  <p>Requires {tech[i - 1]}</p>
-                )}
-                <button
-                  disabled={
-                    coins < 30 + (i % 3) * 15 ||
-                    g.research.includes(i) ||
-                    !!(i % 3 && !g.research.includes(i - 1))
-                  }
-                  onClick={() => act("research", i)}
-                >
-                  {g.research.includes(i)
-                    ? "✓ Researched"
-                    : "Research ◉ " + (30 + (i % 3) * 15)}
-                </button>
-              </article>
-            </div>
-          ))}
-        </>
+        <Equipment {...guided} index={active} tab={tab} />
       )}
       {tab === "Locker" && (
         <article>
@@ -978,7 +782,12 @@ export default function Home() {
         <>
           <article>
             <h2>Mission editor</h2>
-            <p>Edit the puzzle and its answer together before printing.</p>
+            <p>
+              Lunch uses three answer pairs in contract order, separated by /.
+              Changing the printed prompt switches to a custom text puzzle. For
+              the built-in compass use west as the starting answer. Edit both
+              fields together for a new puzzle.
+            </p>
             {missions.map(({ title, venue, prompt, hint, answer, xp }, i) => (
               <details key={i}>
                 <summary>
@@ -990,14 +799,21 @@ export default function Home() {
           </article>
           <article>
             <h2>Private content</h2>
+            <p>
+              Upload memories via Help → Evidence locker → Private finale photo.
+            </p>
             {(!g.letter ||
               !g.timeline ||
               !g.joke ||
               !g.symbol ||
+              !g.breakfast ||
               missions.some((m) => !m.answer)) && (
               <b>Incomplete • supply answers, symbol and personal content</b>
             )}
-            <p>Use sun or moon. Keep nine event lines in order.</p>
+            <p>
+              Set breakfast to sweet or savory and symbol to sun or moon. Keep
+              nine event lines in order.
+            </p>
             {editor(
               {
                 invitation: g.invitation,
@@ -1005,6 +821,7 @@ export default function Home() {
                 timeline: g.timeline,
                 joke: g.joke,
                 symbol: g.symbol,
+                breakfast: g.breakfast || "",
                 events: g.events,
               },
               0,
@@ -1021,9 +838,13 @@ export default function Home() {
       )}
       {tab === "More" && (
         <>
-          <button onClick={() => go("Route")}>Route map</button>
-          <button onClick={() => go("Inventory")}>Inventory</button>
-          <button onClick={() => go("Technology")}>Technology tree</button>
+          {sponsor && <button onClick={() => go("Route")}>Route map</button>}
+          {sponsor && (
+            <button onClick={() => go("Inventory")}>Inventory</button>
+          )}
+          {sponsor && (
+            <button onClick={() => go("Technology")}>Technology tree</button>
+          )}
           <button onClick={() => go("Locker")}>Evidence locker</button>
           <button onClick={() => B(!sound)}>
             Sound {sound ? "on" : "off"}
@@ -1069,7 +890,7 @@ export default function Home() {
             <p>
               Each mission earns 25 coins. Third completion +75 XP, third
               district +50 XP. Research each branch in order. Gear targets the
-              first active mission.
+              active mission.
             </p>
             <p>
               {[0, 500, 850, 1100, 1400]
@@ -1101,37 +922,33 @@ export default function Home() {
         </>
       )}
       {tab === "Finale" && g.final && (
-        <article className="reveal">
-          <div aria-hidden="true" className="confetti">
-            ✦ ◆ ● ✦ ◆ ● ✦ ◆ ● ✦ ◆ ● ✦
-          </div>
-          <h2>♥ My Favorite Travel Partner</h2>
-          <p>{recap}</p>
-          {step > 0 && <p>{g.timeline}</p>}
-          {step > 1 && photos}
-          {step > 2 && <p>{g.joke}</p>}
-          {step > 3 ? (
-            <p>{g.letter}</p>
-          ) : (
-            <button onClick={() => F(step + 1)}>Unseal next →</button>
-          )}
-        </article>
+        <Ending
+          game={g}
+          step={step}
+          advance={() => {
+            F(step + 1);
+            window.scrollTo(0, 0);
+          }}
+          spent={money(spent())}
+        />
       )}
       {tab === "Print" && sponsor && <PrintKit game={g} />}
-      <nav>
-        {tabs.map((t) => (
-          <button
-            key={t}
-            aria-pressed={
-              tab === t ||
-              (t === "Shop" && ["Technology", "Inventory"].includes(tab))
-            }
-            onClick={() => go(t)}
-          >
-            {t === "Home" && sponsor ? "Live" : labels[t] || t}
-          </button>
-        ))}
-      </nav>
+      {sponsor && (
+        <nav>
+          {tabs.map((t) => (
+            <button
+              key={t}
+              aria-pressed={
+                tab === t ||
+                (t === "Shop" && ["Technology", "Inventory"].includes(tab))
+              }
+              onClick={() => go(t)}
+            >
+              {t === "Home" && sponsor ? "Live" : labels[t] || t}
+            </button>
+          ))}
+        </nav>
+      )}
     </main>
   );
 }

@@ -1,206 +1,85 @@
 import { test, expect, Page } from "@playwright/test";
-import { answers } from "../lib/engine";
-test("two phones • full trip, reconnect, private media and print", async ({
+import { readFileSync } from "node:fs";
+
+test("field edition • first login to private finale", async ({
   browser,
   baseURL,
   browserName,
 }) => {
-  const p = await browser.newPage({
+  const phone = () =>
+    browser.newPage({
       baseURL,
       viewport: { width: 390, height: 844 },
       hasTouch: true,
       isMobile: true,
       reducedMotion: "reduce",
-    }),
-    s = await browser.newPage({
-      baseURL,
-      viewport: { width: 375, height: 667 },
-      isMobile: true,
-      hasTouch: true,
     });
-  async function click(page: Page, name: string) {
-    await page.getByRole("button", { name, exact: true }).first().click();
-  }
-  for (const [page, code] of [
-    [p, "demo-player"],
-    [s, "demo-sponsor"],
-  ] as const) {
-    await page.goto("/");
-    expect((await page.request.get("/api/game")).status()).toBe(401);
-    await expect(page.getByText(/DEMO • PRACTICE ONLY/)).toBeVisible();
-    if (code === "demo-sponsor") await click(page, "Sara · Set up & print");
-    else await click(page, "Kunal · Play the missions");
-    await expect(
-      page.getByRole("heading", {
-        name: /Escape from Santa Clara/,
-      }),
-    ).toBeVisible();
-  }
-  await expect(p.getByRole("button", { name: "What to print" })).toHaveCount(0);
-  async function fits(page: Page) {
+  const p = await phone(),
+    s = await phone();
+  const button = (page: Page, name: string | RegExp) =>
+    page.getByRole("button", { name, exact: typeof name === "string" }).first();
+  const tap = async (name: string | RegExp, page = p) =>
+    button(page, name).click({ timeout: 10000 });
+  const see = async (label: string | RegExp, page = p) =>
+    expect(page.getByText(label).first()).toBeVisible({ timeout: 9000 });
+  const snap = async (name: string, page = p) => {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all(
+        [...document.images].map((i) => i.decode().catch(() => {})),
+      );
+      const scene = document.querySelector(".scene");
+      if (scene) {
+        const im = new Image();
+        im.src = getComputedStyle(scene).backgroundImage.slice(5, -2);
+        await im.decode();
+      }
+      window.scrollTo(0, 0);
+    });
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
+      name,
     ).toBeTruthy();
+    await page.screenshot({
+      path: test.info().outputPath(name + ".jpg"),
+      quality: 90,
+      animations: "disabled",
+    });
+  };
+  for (const page of [p, s]) {
+    page.on("dialog", (d) => d.accept());
+    await page.goto("/");
+    expect((await page.request.get("/api/game")).status()).toBe(401);
+    await see("DEMO • PRACTICE ONLY", page);
+    if (page === p) await snap("00-ticket");
+    await tap(page === p ? "Play as Kunal" : "Sara’s control room", page);
+    await see(/Escape from Santa Clara/, page);
   }
-  for (const [width, height] of [
-    [320, 568],
-    [375, 667],
-    [390, 844],
-    [430, 932],
-  ]) {
-    await p.setViewportSize({ width, height });
-    await s.setViewportSize({ width, height });
-    for (const page of [p, s]) await fits(page);
-    await expect(p.locator(".resources")).toBeInViewport();
-    await expect(p.locator(".boarding .primary")).toHaveCount(1);
-    await expect(
-      p.getByRole("button", { name: "Start mission" }),
-    ).toBeInViewport();
-  }
-  await p.setViewportSize({ width: 390, height: 844 });
-  await s.setViewportSize({ width: 375, height: 667 });
-  await p.evaluate(() => window.scrollTo(0, 0));
-  await p.screenshot({ path: test.info().outputPath("home.png") });
-  await expect(p.getByText(/Solve a route puzzle/)).toBeVisible();
-  await click(p, "Start mission");
-  const prompt = await p.locator(".prompt").innerText();
-  const options = [...prompt.matchAll(/([ABC]) (\d+) min \$(\d+)/g)];
-  const choice = options
-    .filter((o) => Number(o[2]) + 10 <= 75)
-    .sort((a, b) => Number(a[3]) - Number(b[3]))[0][1];
-  await expect(p.getByText(/Cross out routes/)).toBeVisible();
-  await p.getByLabel("Puzzle answer").fill(choice);
-  await click(p, "Submit for review");
-  await expect(p.getByText("Waiting for Sara", { exact: true })).toBeVisible();
-  await expect(
-    s.getByRole("button", { name: "Approve", exact: true }),
-  ).toBeVisible({ timeout: 10000 });
-  await click(s, "Approve");
-  await click(p, "Collect reward");
-  await expect(p.getByText("100 XP", { exact: true })).toBeVisible();
-  await expect(
-    p.getByRole("heading", { name: "Great Bagel Heist", exact: true }),
-  ).toBeVisible();
-  for (const name of [
-    "Map",
-    "Shop",
-    "Inventory",
-    "Tech tree",
-    "Wallet",
-    "Help",
-    "Home",
-  ]) {
-    await click(p, name);
-    await fits(p);
-  }
-  await click(s, "What to print");
-  await expect(s.getByText("What do I print?")).toBeVisible();
-  await fits(s);
-  await click(s, "Edit");
-  await expect(s.getByText("Mission editor")).toBeVisible();
-  await fits(s);
-  await click(s, "Live");
-  p.on("dialog", (d) => d.accept());
-  s.on("dialog", (d) => d.accept());
   const state = async (page: Page) =>
     (await page.request.get("/api/game")).json();
   const epoch = (await state(p)).epoch;
-  async function post(
+  const post = (
     page: Page,
     type: string,
     i = 0,
     value = "",
     id = crypto.randomUUID(),
-  ) {
-    return page.request.post("/api/game", {
+  ) =>
+    page.request.post("/api/game", {
       headers: { origin: baseURL!, "x-game": "1" },
       data: { type, i, value, id, epoch },
     });
-  }
   expect((await post(p, "finale")).ok()).toBe(false);
   expect((await state(p)).missions[5].prompt).toBe("");
-  if (browserName === "chromium") {
-    await click(p, "Wallet");
-    await p.context().setOffline(true);
-    await p.getByLabel("Category").selectOption("2");
-    await p.getByLabel("Amount").fill("10.99");
-    await click(p, "Log expense");
-    await expect(p.getByRole("status")).toContainText("pending");
-    await p.context().setOffline(false);
-    await expect(s.getByText("$189.01")).toBeVisible({ timeout: 12000 });
-    await p.reload();
-    await expect(p.getByText("$189.01")).toBeVisible();
-    const id = crypto.randomUUID();
-    await Promise.all([
-      post(p, "expense", 2, "2400", id),
-      post(p, "expense", 2, "2400", id),
-      post(s, "expense", 2, "500"),
-    ]);
-    expect((await state(s)).expenses.length).toBe(3);
-    await click(p, "Start mission");
-    await expect(p.getByText(/Next • Add/)).toBeVisible();
-    await p.evaluate(async () => {
-      await navigator.serviceWorker.ready;
-    });
-    await p.context().setOffline(true);
-    await p.reload();
-    await expect(p.getByText(/Offline • Mission 2/)).toBeVisible();
-    await p.context().setOffline(false);
-  }
-  for (let i = 1; i < 6; i++) {
-    if (i !== 1 || browserName !== "chromium") await click(p, "Start mission");
-    if (i === 1 || i === 5) {
-      await p.locator("input[type=file]:visible").setInputFiles({
-        name: "evidence.png",
-        mimeType: "image/png",
-        buffer: await p.screenshot(),
-      });
-      await click(p, "Upload photo");
-      await expect(p.getByText(/Photo saved/).first()).toBeVisible();
-      const url = (await state(p)).links[0];
-      expect((await p.request.get(url)).ok()).toBeTruthy();
-      expect((await s.request.get(url)).ok()).toBeFalsy();
-    }
-    if (i === 3) {
-      await p.locator("select[name=target]").selectOption("1");
-      await click(p, "Choose target");
-    }
-    if (i === 1 || i === 3) {
-      await p.getByLabel("Meal cost").fill("23.50");
-      await click(p, "Save to Wallet");
-    }
-    if (i === 2) {
-      await p.getByText("Need a hint?").click();
-      await click(p, "Buy hint • 15 coins");
-      await click(p, "Use one saved hint");
-      await expect(p.getByText(/Eliminate red/)).toBeVisible();
-    }
-    await p.getByLabel("Puzzle answer").fill(answers[i]);
-    await click(p, "Submit for review");
-    await click(s, "Approve");
-    await click(p, "Collect reward");
-    await fits(p);
-  }
-  await expect(p.getByText("All envelopes accounted for")).toBeVisible();
-  const secretPhoto = await s.request.post(
-    "/api/game?mission=6&caption=surprise",
-    {
-      headers: { origin: baseURL!, "x-game": "1", "Content-Type": "image/png" },
-      data: await s.screenshot(),
-    },
-  );
-  expect(secretPhoto.ok()).toBeTruthy();
-  expect((await state(p)).links.length).toBe(2);
-  await s.getByText("Emergency controls").click();
-  await click(s, "Unlock finale");
-  await expect(p.getByText(/Open performance/)).toBeVisible({ timeout: 9000 });
-  expect((await state(p)).links.length).toBe(3);
-  await click(s, "Prepare");
-  await click(s, "Print kit");
-  await s.emulateMedia({ media: "print" });
+  await expect(p.locator("body")).not.toContainText(/valentine|romantic/i);
+  await snap("40-live", s);
+  await tap("Prepare", s);
+  await snap("41-prepare", s);
+  await tap("Print kit", s);
   await expect(s.locator(".kit img")).toHaveCount(6);
+  await snap("42-print", s);
   await expect(s.locator(".kit > article")).toHaveCount(7);
   await expect(
     s.locator(".kit > article").filter({ hasText: "Private answers" }),
@@ -208,19 +87,210 @@ test("two phones • full trip, reconnect, private media and print", async ({
   for (const [index, count] of [7, 1, 1, 1].entries()) {
     await s.emulateMedia({ media: "screen" });
     await s.locator(".packet").nth(index).click();
-    await s.emulateMedia({ media: "print" });
-    if (browserName !== "chromium") continue;
-    const pdf = await s.pdf({
-      path: test.info().outputPath("packet-" + index + ".pdf"),
-      format: "Letter",
-    });
-    expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length).toBe(
-      count,
-    );
-    if (index === 3)
-      await expect(s.locator(".kit > article")).toContainText(
-        "Private answers",
+    if (browserName === "chromium") {
+      await s.emulateMedia({ media: "print" });
+      const pdf = await s.pdf({
+        path: test.info().outputPath("packet-" + index + ".pdf"),
+        format: "Letter",
+      });
+      expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length).toBe(
+        count,
       );
+    }
   }
-  expect((await state(p)).xp).toBe(1205);
+  await s.emulateMedia({ media: "screen" });
+  await tap("Edit", s);
+  await snap("43-edit", s);
+  await tap("Live", s);
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [430, 932],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await expect(p.locator(".meter")).toBeInViewport();
+    await expect(p.locator(".launch")).toHaveCount(1);
+    await expect(button(p, "Compare routes")).toBeInViewport();
+    expect(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  const reward = async (i: number) => {
+    await see("Mission clear");
+    await snap("2" + i + "-reward");
+    await tap(i === 6 ? "Finish the route" : "Next dispatch");
+  };
+  await snap("01-departure");
+  await tap("Compare routes");
+  await see("Beat the delay");
+  await snap("02-delay");
+  const rows = await p.locator(".departures button").allInnerTexts();
+  const best = rows
+    .map((row, n) => {
+      const [ride, park, cost] = row.match(/\d+/g)!.map(Number);
+      return { n, cost, time: ride + park * 2 + 10 };
+    })
+    .filter((r) => r.time <= 80)
+    .sort((a, b) => a.cost - b.cost)[0];
+  await p.locator(".departures button").nth(best.n).click();
+  await tap("Lock in route");
+  await reward(1);
+  await snap("03-breakfast");
+  await tap("Make a prediction");
+  await see("Read Sara’s mind");
+  await snap("04-guess");
+  await tap("Savory");
+  await see("Breakfast break");
+  await snap("04b-break");
+  await tap("Decode the topping");
+  for (let n = 0; n < 3; n++) await tap(/Back −1/);
+  await snap("05-code");
+  await tap("Check topping");
+  await reward(2);
+  await snap("06-district");
+  await tap("Choose a district");
+  await see("Pick a lead");
+  await tap("Chinatown");
+  await snap("07-map");
+  await tap("I found it");
+  await see("Your field report");
+  await snap("07b-report");
+  await tap("Read the reports");
+  await snap("08-witness");
+  await tap(/File 01|FILE 01/i);
+  await tap("Check hiding place");
+  await see("Show Sara your find");
+  await snap("09-review");
+  await see(/REVIEW NEEDED/, s);
+  await snap("44-verify", s);
+  await tap("Approve", s);
+  await reward(3);
+  await snap("10-lunch");
+  await tap("Choose a contract");
+  await see("Pick a lunch deal");
+  await snap("11-contracts");
+  await tap(/The diplomat/);
+  await see("Lunch is on Sara");
+  await snap("11b-deal");
+  await tap("See the menu");
+  await tap(/Veggie bao/);
+  await tap(/Chili noodles/);
+  await snap("12-menu");
+  await tap("Serve this pair");
+  await reward(4);
+  await snap("13-transit");
+  await tap("Plan your move");
+  await see("Risk or research?");
+  await snap("14-powers");
+  await tap("Offer documentary curse", s);
+  await see("Twist from Sara");
+  await tap(/Twist from Sara/);
+  await tap("Use immunity");
+  await expect(button(p, /Twist from Sara/)).toHaveCount(0);
+  await tap(/Codebreaking/);
+  await see("Codebreaking active");
+  await tap("Read the timetable");
+  await snap("15-ferry");
+  await tap(/Bay Express/);
+  await tap("Choose line");
+  await reward(5);
+  await snap("16-lookout");
+  await tap("Set the compass");
+  await see("One last photo");
+  await snap("16b-photo");
+  await tap("Open the compass");
+  await tap("north");
+  await snap("17-dial");
+  await tap("Seal bearing");
+  await reward(6);
+  await see("Over to Sara");
+  await snap("18-wait");
+  await tap("Open travel kit");
+  await snap("30-kit");
+  await tap("Territory map");
+  await snap("35-territories");
+  await tap("← Home");
+  await tap("Open travel kit");
+  await tap("Photo album");
+  await snap("36-album");
+  await tap("← Home");
+  await tap("Open travel kit");
+  await tap(/Rules, recap/);
+  await snap("37-handbook");
+  await tap("← Home");
+  await tap("Open travel kit");
+  for (const [name, shot] of [
+    ["Shop", "31-shop"],
+    ["Inventory", "32-inventory"],
+    ["Tech tree", "33-tree"],
+  ]) {
+    await tap(name);
+    await snap(shot);
+  }
+  await tap("← Home");
+  await tap("Open travel kit");
+  await tap("Wallet");
+  await snap("34-wallet");
+  if (browserName === "chromium") {
+    await p.context().setOffline(true);
+    await p.getByLabel("Category").selectOption("2");
+    await p.getByLabel("Amount").fill("10.99");
+    await tap("Log expense");
+    await expect(p.getByRole("status")).toContainText("pending");
+    await p.context().setOffline(false);
+    await see("$189.01", s);
+    await p.reload();
+    await see("$189.01");
+    const id = crypto.randomUUID();
+    await Promise.all([
+      post(p, "expense", 2, "2400", id),
+      post(p, "expense", 2, "2400", id),
+      post(s, "expense", 2, "500"),
+    ]);
+    expect((await state(s)).expenses.length).toBe(3);
+    await p.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    await p.context().setOffline(true);
+    await p.reload();
+    await see(/Offline/);
+    await p.context().setOffline(false);
+    await see("Over to Sara");
+  } else await tap("← Home");
+  const file = readFileSync("public/trip/1.jpg");
+  const upload = await s.request.post(
+    "/api/game?mission=6&caption=San%20Francisco",
+    {
+      headers: {
+        origin: baseURL!,
+        "x-game": "1",
+        "Content-Type": "image/jpeg",
+      },
+      data: file,
+    },
+  );
+  expect(upload.ok()).toBeTruthy();
+  const url = (await upload.json()).links[0];
+  expect((await s.request.get(url)).ok()).toBeTruthy();
+  expect((await p.request.get(url)).ok()).toBeFalsy();
+  expect((await state(p)).links).toHaveLength(0);
+  await tap("Send final dispatch", s);
+  await see("Field review");
+  await snap("50-review");
+  await tap("Open Sara’s envelope");
+  await snap("51-reveal");
+  await tap("Look back together");
+  await snap("52-memories");
+  await tap("One last thing");
+  await see("My favorite travel partner");
+  await snap("53-letter");
+  const end = await state(p);
+  expect(
+    end.missions.every((m: { status: string }) => m.status === "completed"),
+  ).toBeTruthy();
+  expect(end.xp).toBe(1235);
+  expect(end.links.length).toBe(1);
 });

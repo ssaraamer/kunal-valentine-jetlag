@@ -72,3 +72,18 @@ Implement in coherent increments; do not stop at a plan or static prototype. If 
 
 ## Final readiness
 Before February 13, Sara must supply actual private finale content, confirm venues and route, test both phones, verify parking/transit/weather and print/pack envelopes. Never describe the game as event-ready until these checks are complete. Keep GitHub as durable source of truth so future feature requests can be implemented as PRs and merged to deploy.
+
+## Field edition • controlling revision for V3
+
+This section supersedes earlier conflicting UI, mission, review and reward instructions. Keep the adventure physically grounded, strategically rich and immediately playable. Aim for a five-second understanding of the next action. Use original travel competition art and typography, real scenic photographs, illustrated stamps, an envelope motif, a compact persistent money / coin / time strip and one dominant action. No romantic spoilers on entry. Show one beat at a time, from reveal through field objective, interactive decision, animated automatic payout and the next physical direction. Move receipts, evidence, rules and less frequent controls out of that path.
+
+1. Route contingency puzzle and first reward.
+2. Predict Sara’s breakfast, decipher a menu signal and choose a coin tradeoff. Introduce budgeting here.
+3. Pick a connected neighborhood on a map, explore it, deduce the truthful lead and have Sara verify the observation in person.
+4. Choose a lunch contract and optimize a fictional menu. Never require a specific purchase.
+5. Introduce research, shop, power-ups and optional curses through a transit connection challenge.
+6. Use earlier route, contract and research decisions in a final navigation puzzle. Let Sara reveal a private, gradual photo, memory and letter sequence at any score.
+
+Check objective solutions on the server. Credit rewards once in the successful transaction, including after human verification. Preserve support for older saved puzzles, pending reviews, earned balances, custom answers, recovery and private data. No database reset or paid service. Live operations show Sara the current task, next envelope, answer, verification instructions and recovery actions. Keep editing and trip preparation separate.
+
+Play through login to ending in two mobile contexts. Capture iPhone-sized Playwright screenshots for each major screen and include them in the PR using only disposable demo data. Inspect action clarity, enjoyment, polish, brevity, personalization and first-time comprehension. Recheck privacy, retries, offline behavior, reduced motion and printed materials.

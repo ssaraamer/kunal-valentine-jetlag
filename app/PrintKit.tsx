@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { useState, useEffect } from "react";
+import { field, paper, expected } from "../lib/field";
 import QR from "qrcode";
 import type { Game } from "../lib/engine";
 
@@ -132,8 +133,8 @@ export default function PrintKit({ game }: { game: Game & { demo: boolean } }) {
             </p>
             <p>
               Open the first envelope when Sara hands it to you. Scan the square
-              code or tap Home, then Start mission. Solve the puzzle and submit
-              it to Sara. Once she approves, collect your reward.
+              code or open the game. Complete the challenge together. Your
+              winnings arrive automatically.
             </p>
             <p>
               Save your sprinting for another day. Stop for meals, take in the
@@ -158,11 +159,18 @@ export default function PrintKit({ game }: { game: Game & { demo: boolean } }) {
               </h2>
               <b>{m.venue}</b>
               <p>{m.prompt}</p>
+              {m.prompt === field[i].prompt && (
+                <p>
+                  {field[i].task}
+                  {"\n"}
+                  {paper(i)}
+                </p>
+              )}
               <p>ABCDEFGHIJKLMNOPQRSTUVWXYZ</p>
               <p>Clues __________________________</p>
               <p>Eliminate ______________________</p>
               <p>Answer ________________________</p>
-              <p>Enter your answer in Home and tap Submit for review.</p>
+              <p>Lock in your choice on the phone.</p>
             </article>
           ))}
         </>
@@ -191,7 +199,10 @@ export default function PrintKit({ game }: { game: Game & { demo: boolean } }) {
           {game.missions.map((m, i) => (
             <p key={i}>
               <b>
-                {i + 1}. {m.answer || "Missing answer"}
+                {i + 1}.{" "}
+                {i === 5 && m.prompt === field[i].prompt
+                  ? "Check Live for today’s bearing"
+                  : expected(game, i) || "Missing answer"}
               </b>
               <br />
               {m.hint}
