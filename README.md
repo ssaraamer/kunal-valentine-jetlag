@@ -21,7 +21,7 @@ The [Check workflow](.github/workflows/check.yml) publishes the existing [guided
 
 1. Once, create a [Vercel access token](https://vercel.com/account/tokens) scoped to the Hobby team that owns project-0214-guided. Store it as [the Actions repository secret](https://github.com/ssaraamer/kunal-valentine-jetlag/settings/secrets/actions/new) named `VERCEL_TOKEN`. Replace the secret before the token expires. Keep its value out of logs, issues and repository files.
 2. Same-repository PRs get preview deployments after tests. Forks and Dependabot PRs run checks only. Treat contributors with branch write access as trusted. Keep real game secrets out of previews. Vercel may require team sign-in to view previews.
-3. Merging into main triggers a fresh check and production deployment to the guided demo. Find the deployment link in the [Actions run summary](https://github.com/ssaraamer/kunal-valentine-jetlag/actions/workflows/check.yml). Check failures prevent publication. After fixing a missing or expired secret, open the failed run and select Re-run failed jobs. Use a new run if main advanced.
+3. Merging into main triggers a fresh check and production deployment to the guided demo. Find the deployment link in the [Actions run summary](https://github.com/ssaraamer/kunal-valentine-jetlag/actions/workflows/check.yml). Check failures prevent publication. If you add or rotate a secret, start a fresh run by pushing a commit. Check the preview before merging.
 4. Keep native Vercel Git auto-deploy disabled for this project to avoid publishing before CI finishes. The workflow uses the project’s Node 26 runtime for Vercel packaging and Node 24 for the game tests.
 
 ## Private production setup
