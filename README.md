@@ -15,7 +15,19 @@ Use Node 24 and npm. Run `npm ci`, then `DEMO=true npm run dev` and open http://
 - Optional database integration test uses an **empty disposable local TLS PostgreSQL database**. Set DATABASE_URL with 127.0.0.1 as host, trust its test CA via NODE_EXTRA_CA_CERTS and run `DEMO=false npx tsx tests/postgres.integration.ts`. This applies the migration and writes fixtures. Use a fresh database each run.
 - GitHub Actions runs the first two checks on pushes and pull requests. Check the PR before merging.
 
+## Automatic deployment of the V2 demo
+
+The [Check workflow](.github/workflows/check.yml) publishes the existing [guided demo](https://project-0214-guided.vercel.app) using GitHub Actions. The project and team IDs in the workflow are public identifiers. Keep DEMO=true in both Vercel environments on this project. This demo has disposable in-memory state. A deployment can clear practice progress. V1 is separate.
+
+1. Once, create a [Vercel access token](https://vercel.com/account/tokens) scoped to the Hobby team that owns project-0214-guided. Store it as [the Actions repository secret](https://github.com/ssaraamer/kunal-valentine-jetlag/settings/secrets/actions/new) named `VERCEL`. Replace the secret before the token expires. Keep its value out of logs, issues and repository files.
+2. Same-repository PRs get preview deployments after tests. Forks and Dependabot PRs run checks only. Treat contributors with branch write access as trusted. Keep real game secrets out of previews. Vercel may require team sign-in to view previews.
+3. Merging into main triggers a fresh check and production deployment to the guided demo. Find the deployment link in the [Actions run summary](https://github.com/ssaraamer/kunal-valentine-jetlag/actions/workflows/check.yml). Check failures prevent publication. If you add or rotate a secret, start a fresh run by pushing a commit. Check the preview before merging.
+4. Keep native Vercel Git auto-deploy disabled for this project to avoid publishing before CI finishes. The workflow uses the project’s Node 26 runtime for Vercel packaging and Node 24 for the game tests.
+
 ## Private production setup
+
+Use a separate project for the real event. The workflow above targets only the demo.
+
 
 1. In the Supabase dashboard select New project on a free plan, choose a nearby region and store the database password in a password manager. Stop if asked to enable billing. In SQL Editor → New query, paste [001.sql](migrations/001.sql) and Run once. Leave the jet schema unexposed. Use a dedicated project.
 2. Under Connect copy the PostgreSQL pooler URI, inserting the URL-encoded password privately. Use a host with a trusted TLS certificate. The app requires verified TLS and uses no browser database credentials. Keep the database active and check free storage and backup availability before game day.
