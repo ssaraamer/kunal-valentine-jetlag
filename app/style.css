@@ -320,3 +320,125 @@ article[id] {
     margin: 0;
   }
 }
+.resources {
+  display: grid;
+  grid-template-columns: 1fr 0.8fr 0.8fr 1.2fr;
+  margin-top: 12px;
+  font-size: 0.8rem;
+  color: #eaf2ff;
+}
+.resources div:last-child {
+  text-align: right;
+}
+.resources b {
+  display: block;
+  color: white;
+  font-size: clamp(15px, 4.4vw, 21px);
+}
+.compact {
+  padding: 12px 15px;
+  border-bottom-width: 5px;
+}
+.compact small {
+  font-size: 12px;
+  letter-spacing: 0.3px;
+}
+.boarding {
+  position: relative;
+  overflow: hidden;
+  padding: 20px;
+}
+.boarding h1 {
+  font-size: clamp(31px, 7.9vw, 44px);
+  font-style: normal;
+  margin: 18px 0 6px;
+}
+.strip {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  background: #fff0e4;
+  border-bottom: 2px dashed var(--orange);
+  margin: -20px -20px 0;
+  padding: 13px 16px;
+  font: bold 14px monospace;
+}
+.venue {
+  color: var(--blue);
+}
+.boarding .primary {
+  width: 100%;
+  min-height: 54px;
+  font-size: 18px;
+}
+.boarding summary,
+.guide summary {
+  color: var(--navy);
+  background: #eaf2ff;
+}
+.note {
+  background: #eaf2ff;
+  padding: 12px;
+  border-radius: 9px;
+}
+.fine {
+  font-size: 15px;
+}
+.decisions {
+  margin: 24px 0 12px;
+}
+.decisions button {
+  width: 100%;
+  display: block;
+  position: relative;
+  background: white;
+  color: var(--navy);
+  text-align: left;
+  padding: 15px;
+  border-left: 5px solid var(--blue);
+}
+.decisions span {
+  display: block;
+  font-weight: 400;
+  font-size: 15px;
+  margin-top: 4px;
+}
+.strategy {
+  display: flex;
+  flex-wrap: wrap;
+}
+.strategy button {
+  flex: 1;
+  font-size: 15px;
+  padding: 9px;
+}
+summary {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+button:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #2864c7;
+  outline-offset: 2px;
+}
+html {
+  scroll-padding: 55px 0 100px;
+}
+@media (max-width: 390px) {
+  main {
+    padding-inline: 10px;
+  }
+  nav button {
+    padding: 4px;
+    font-size: 13px;
+  }
+  .strip {
+    font-size: 13px;
+  }
+  .boarding {
+    padding-inline: 15px;
+  }
+  .strip {
+    margin-inline: -15px;
+  }
+}

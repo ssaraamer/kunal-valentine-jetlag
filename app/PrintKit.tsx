@@ -75,9 +75,8 @@ export default function PrintKit({ game }: { game: Game & { demo: boolean } }) {
             <b>3. Pack and play</b>
             <br />
             Bring the letter, six envelopes, pens and both phones. Give Kunal
-            the letter before leaving home. Hand out one envelope whenever
-            Missions says it’s ready. Kunal scans the label or opens Missions on
-            his phone.
+            the letter before leaving home. Hand out one envelope whenever Live
+            says it’s ready. Kunal scans the label or opens Home on his phone.
           </p>
           <p>
             Optional extras are separate. You can run every twist and check
@@ -133,8 +132,8 @@ export default function PrintKit({ game }: { game: Game & { demo: boolean } }) {
             </p>
             <p>
               Open the first envelope when Sara hands it to you. Scan the square
-              code or tap Missions, then Start mission. Solve the puzzle and
-              submit it to Sara. Once she approves, collect your reward.
+              code or tap Home, then Start mission. Solve the puzzle and submit
+              it to Sara. Once she approves, collect your reward.
             </p>
             <p>
               Save your sprinting for another day. Stop for meals, take in the
@@ -163,7 +162,7 @@ export default function PrintKit({ game }: { game: Game & { demo: boolean } }) {
               <p>Clues __________________________</p>
               <p>Eliminate ______________________</p>
               <p>Answer ________________________</p>
-              <p>Enter your answer in Missions and tap Submit for review.</p>
+              <p>Enter your answer in Home and tap Submit for review.</p>
             </article>
           ))}
         </>
